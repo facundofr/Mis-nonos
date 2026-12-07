@@ -186,7 +186,7 @@ describe("Residencia nueva", () => {
       );
     expect(module?.enabled).toBe(true);
     const list = await withTenant(app, orgA.nurse, (tx) => listSpecialties(tx));
-    expect(list).toHaveLength(9);
+    expect(list).toHaveLength(10);
   });
 });
 

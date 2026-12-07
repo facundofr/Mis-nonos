@@ -100,6 +100,19 @@ export function addDays(
   return { year: value.getUTCFullYear(), month: value.getUTCMonth() + 1, day: value.getUTCDate() };
 }
 
+/**
+ * Comienzo de la semana (lunes 00:00) que contiene un instante, en la hora
+ * local de la zona: la ronda de evoluciones va de lunes a domingo (0026).
+ */
+export function startOfLocalWeek(instant: Date, timeZone: string): { at: Date; date: string } {
+  const local = toLocal(instant, timeZone);
+  // getUTCDay: 0 es domingo. Desde el lunes: lunes 0, domingo 6.
+  const sinceMonday =
+    (new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay() + 6) % 7;
+  const monday = addDays(local, -sinceMonday);
+  return { at: fromLocal({ ...monday, hour: 0, minute: 0 }, timeZone), date: localDateKey(monday) };
+}
+
 /** "06:00" o "06:00:00" (columna time de PostgreSQL) a minutos desde la medianoche. */
 export function parseTimeOfDay(value: string): number {
   const match = /^(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(value);

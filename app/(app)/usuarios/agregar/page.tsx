@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/ui/page-header";
+import { specialtyOptions } from "@/features/care/queries";
+import { inTenant } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/authorization";
 
 import { CreateWithEmailForm } from "../user-forms";
@@ -13,7 +15,8 @@ export const metadata: Metadata = { title: "Agregar usuario" };
  * provisoria llega por email; al primer ingreso la persona elige la suya.
  */
 export default async function AddUserPage() {
-  await requirePermission("users.manage");
+  const context = await requirePermission("users.manage");
+  const specialties = await inTenant(context, (tx) => specialtyOptions(tx));
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
       <PageHeader
@@ -22,7 +25,7 @@ export default async function AddUserPage() {
         back={{ href: "/usuarios", label: "Usuarios y roles" }}
       />
       <div className="rounded-[14px] border bg-card p-5">
-        <CreateWithEmailForm />
+        <CreateWithEmailForm specialties={specialties} />
       </div>
       <p className="text-sm leading-relaxed text-muted-foreground">
         ¿No tiene email?{" "}

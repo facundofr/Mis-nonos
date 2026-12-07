@@ -302,6 +302,13 @@
       "when": 1793804205295,
       "tag": "0042_remove_fees_notes_nursing",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796611604582,
+      "tag": "0043_evoluciones",
+      "breakpoints": true
     }
   ]
 }

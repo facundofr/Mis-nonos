@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
+import { specialtyOptions } from "@/features/care/queries";
 import { listShifts } from "@/features/organizations/queries";
 import { getMember } from "@/features/users/queries";
 import { suggestTemporaryPassword } from "@/features/users/temporary-password";
@@ -26,10 +27,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/u
   if (!z.uuid().safeParse(id).success) notFound();
 
   const site = await getSiteContext(context);
-  const { member, shifts } = await inTenant(context, async (tx) => ({
-    member: await getMember(tx, id),
-    shifts: await listShifts(tx, site.site.id),
-  }));
+  const { member, shifts, specialties } = await inTenant(context, async (tx) => {
+    const found = await getMember(tx, id);
+    return {
+      member: found,
+      shifts: await listShifts(tx, site.site.id),
+      specialties: await specialtyOptions(tx, found?.specialtyId ?? null),
+    };
+  });
   if (!member) notFound();
   const isSelf = member.userId === context.user.id;
   // El Master no se modifica desde la app, salvo sus propios datos (0021).
@@ -59,6 +64,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/u
                 ? ` · ${member.profession}`
                 : ""}
             </Badge>
+            {member.specialtyName && member.roleKey === "profesional" ? (
+              <Badge tone="info">Evoluciona en {member.specialtyName}</Badge>
+            ) : null}
             {member.status === "active" ? (
               <Badge tone="success">Activo</Badge>
             ) : (
@@ -87,6 +95,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/u
               membershipId={member.membershipId}
               defaults={member}
               shifts={shifts.map((shift) => ({ id: shift.id, label: shiftLabel(shift) }))}
+              specialties={specialties}
             />
           </div>
         </Card>

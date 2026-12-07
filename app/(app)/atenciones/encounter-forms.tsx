@@ -9,7 +9,8 @@ import type { FormState } from "@/lib/forms";
 
 import { recordEncounterAction, voidEncounterAction, type EncounterReturn } from "./actions";
 
-const TEXT_MAX_LENGTH = 2000;
+// ENCOUNTER_TEXT_MAX_LENGTH (db/schema/care.ts): no se importa para no sumar el esquema al cliente.
+const TEXT_MAX_LENGTH = 4000;
 
 /**
  * Registrar una atención (6.11): especialidad, quién atendió, cuándo, dónde,
@@ -217,7 +218,7 @@ export function VoidEncounterForm({ encounterId }: { encounterId: string }) {
         )}
       </Field>
       <SubmitButton variant="outline" size="md" pendingLabel="Anulando…" className="self-start">
-        Anular atención
+        Anular
       </SubmitButton>
     </form>
   );

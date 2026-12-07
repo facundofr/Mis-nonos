@@ -25,6 +25,7 @@ export interface InvitationView {
   roleName: string;
   phone: string | null;
   profession: string | null;
+  specialtyId: string | null;
   licenseNumber: string | null;
   expiresAt: Date;
   acceptedAt: Date | null;
@@ -55,6 +56,7 @@ interface InvitationRow extends Record<string, unknown> {
   role_name: string;
   phone: string | null;
   profession: string | null;
+  specialty_id: string | null;
   license_number: string | null;
   expires_at: Date;
   accepted_at: Date | null;
@@ -87,6 +89,7 @@ export async function findInvitationByToken(
     roleName: row.role_name,
     phone: row.phone,
     profession: row.profession,
+    specialtyId: row.specialty_id,
     licenseNumber: row.license_number,
     expiresAt: new Date(row.expires_at),
     acceptedAt: row.accepted_at ? new Date(row.accepted_at) : null,
@@ -102,6 +105,7 @@ export interface CreateInvitationInput {
   roleId: string;
   phone?: string | null;
   profession?: string | null;
+  specialtyId?: string | null;
   licenseNumber?: string | null;
   /** Nulo cuando invita el sistema (alta de la residencia, DC-12). */
   invitedBy: string | null;
@@ -145,6 +149,7 @@ export async function createInvitation(
       roleId: input.roleId,
       phone: input.phone ?? null,
       profession: input.profession ?? null,
+      specialtyId: input.specialtyId ?? null,
       licenseNumber: input.licenseNumber ?? null,
       tokenHash: hashToken(token),
       expiresAt,
@@ -296,6 +301,7 @@ async function joinOrganization(
       roleId: invitation.roleId,
       phone: invitation.phone,
       profession: invitation.profession,
+      specialtyId: invitation.specialtyId,
       licenseNumber: invitation.licenseNumber,
       status: "active",
     })
@@ -308,6 +314,7 @@ async function joinOrganization(
         siteId: invitation.siteId,
         roleId: invitation.roleId,
         profession: invitation.profession,
+        specialtyId: invitation.specialtyId,
         status: "active",
         updatedAt: now,
       },

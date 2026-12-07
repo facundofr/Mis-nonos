@@ -4,6 +4,7 @@ import {
   ChevronRight,
   FileWarning,
   ListChecks,
+  NotebookPen,
   Siren,
   UserRound,
   Users,
@@ -13,13 +14,23 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ProgressBar, WeekSummaryList } from "@/components/care/evolution-round";
+import { buttonClassName } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { actionLabel } from "@/features/activity/labels";
 import { listRecentActivity } from "@/features/activity/queries";
 import { countRequests } from "@/features/admission-requests/queries";
 import { presentNow } from "@/features/attendance/queries";
-import { listEmergencies, upcomingControls } from "@/features/care/queries";
+import {
+  listEmergencies,
+  mySpecialty,
+  roundProgress,
+  upcomingControls,
+  weeklyRound,
+  weekSummaryBySpecialty,
+} from "@/features/care/queries";
+import { EVOLUTION_REASON } from "@/features/care/schemas";
 import { residentsWithMissingDocuments } from "@/features/documents/queries";
 import { canDeliverAt } from "@/features/handover/rules";
 import { fullName } from "@/features/residents/format";
@@ -33,9 +44,9 @@ import { isSectionHidden } from "@/lib/navigation/hidden";
 import { getPermissions } from "@/lib/auth/authorization";
 import { requireAppContext } from "@/lib/auth/session";
 import { getSiteContext } from "@/lib/site/server";
-import { formatLongDate, formatWhen } from "@/lib/time/format";
+import { formatDateKey, formatLongDate, formatWhen } from "@/lib/time/format";
 import { shiftLabel } from "@/lib/time/shifts";
-import { toLocal } from "@/lib/time/zoned";
+import { startOfLocalWeek, toLocal } from "@/lib/time/zoned";
 
 import { SetupChecklist } from "../guia/setup-checklist";
 
@@ -205,25 +216,50 @@ export default async function HomePage() {
     !isSectionHidden("turno") &&
     (permissions.has("handover.deliver") || permissions.has("handover.confirm"));
 
+  // Evoluciones (docs/decisions/0026): la ronda del Profesional o el resumen
+  // por especialidad para Administración.
+  const week = startOfLocalWeek(now, site.timezone);
+
   const data = canRead
-    ? await inTenant(context, async (tx) => ({
-        counts: await countResidents(tx),
-        emergencies: permissions.has("emergencies.manage")
-          ? (await listEmergencies(tx, { siteId: site.id, limit: 10 })).filter(
-              (item) => item.status === "open",
-            )
-          : [],
-        controls: canCare ? await upcomingControls(tx, { siteId: site.id, today }) : null,
-        staffActive: canStaff
-          ? (await listMembers(tx)).filter((member) => member.status === "active").length
-          : null,
-        present: permissions.has("attendance.read") ? await presentNow(tx, site.id, now) : null,
-        missing: canDocuments ? await residentsWithMissingDocuments(tx) : null,
-        activity: canAllActivity ? await listRecentActivity(tx) : [],
-        requests: permissions.has("admission_requests.manage")
-          ? await countRequests(tx, site.id)
-          : null,
-      }))
+    ? await inTenant(context, async (tx) => {
+        const specialty = permissions.has("care.record")
+          ? await mySpecialty(tx, context.user.id)
+          : null;
+        return {
+          myRound: specialty
+            ? {
+                specialty,
+                ...roundProgress(
+                  await weeklyRound(tx, {
+                    siteId: site.id,
+                    specialtyId: specialty.id,
+                    weekStart: week.at,
+                  }),
+                ),
+              }
+            : null,
+          weekSummary:
+            !specialty && permissions.has("care.manage")
+              ? await weekSummaryBySpecialty(tx, { siteId: site.id, weekStart: week.at })
+              : null,
+          counts: await countResidents(tx),
+          emergencies: permissions.has("emergencies.manage")
+            ? (await listEmergencies(tx, { siteId: site.id, limit: 10 })).filter(
+                (item) => item.status === "open",
+              )
+            : [],
+          controls: canCare ? await upcomingControls(tx, { siteId: site.id, today }) : null,
+          staffActive: canStaff
+            ? (await listMembers(tx)).filter((member) => member.status === "active").length
+            : null,
+          present: permissions.has("attendance.read") ? await presentNow(tx, site.id, now) : null,
+          missing: canDocuments ? await residentsWithMissingDocuments(tx) : null,
+          activity: canAllActivity ? await listRecentActivity(tx) : [],
+          requests: permissions.has("admission_requests.manage")
+            ? await countRequests(tx, site.id)
+            : null,
+        };
+      })
     : null;
 
   const setupCard = setup ? <SetupChecklist progress={setup} /> : null;
@@ -285,7 +321,19 @@ export default async function HomePage() {
     );
   }
 
-  const { counts, emergencies, controls, staffActive, present, missing, activity, requests } = data;
+  const {
+    counts,
+    emergencies,
+    controls,
+    staffActive,
+    present,
+    missing,
+    activity,
+    requests,
+    myRound,
+    weekSummary,
+  } = data;
+  const weekLabel = `Semana del lunes ${formatDateKey(week.date).slice(0, 5)}`;
   const nowTasks: TaskItem[] = [
     ...emergencies.map((item) => ({
       key: item.id,
@@ -346,6 +394,37 @@ export default async function HomePage() {
     <div className="flex flex-col gap-6">
       {header}
       {emergencyServiceNotice}
+
+      {myRound ? (
+        <section
+          aria-labelledby="ronda"
+          className="flex flex-col gap-3 rounded-[14px] border bg-card p-4 sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2 id="ronda" className="flex items-center gap-2 text-base font-semibold">
+                <NotebookPen aria-hidden="true" className="size-5 text-primary-ink" />
+                Tu ronda de {myRound.specialty.name}
+              </h2>
+              <p className="text-sm text-muted-foreground">{weekLabel}</p>
+            </div>
+            <span className="text-[22px] leading-none font-semibold tabular-nums">
+              {myRound.done}/{myRound.total}
+            </span>
+          </div>
+          <ProgressBar value={myRound.done} max={myRound.total} />
+          <p className="text-sm">
+            {myRound.total === 0
+              ? "No hay pacientes en la residencia."
+              : myRound.done >= myRound.total
+                ? "Ronda completa: evolucionaste a todos esta semana."
+                : `Te ${myRound.total - myRound.done === 1 ? "falta 1 paciente" : `faltan ${myRound.total - myRound.done} pacientes`} esta semana.`}
+          </p>
+          <Link href="/evoluciones" className={buttonClassName({ size: "lg" })}>
+            {myRound.done === 0 ? "Empezar la ronda" : "Seguir con la ronda"}
+          </Link>
+        </section>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <KpiCard
@@ -464,7 +543,7 @@ export default async function HomePage() {
                     return (
                       <li key={item.encounterId}>
                         <Link
-                          href={`/pacientes/${item.residentId}` as Route}
+                          href={`/pacientes/${item.residentId}?tab=evoluciones` as Route}
                           className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
                         >
                           <span
@@ -490,7 +569,8 @@ export default async function HomePage() {
                             </span>
                             <span className="truncate text-[13px] text-muted-foreground">
                               {overdue ? "Vencido · " : ""}
-                              {item.specialtyName} · {item.reason}
+                              {item.specialtyName} ·{" "}
+                              {item.reason === EVOLUTION_REASON ? "control" : item.reason}
                             </span>
                           </span>
                         </Link>
@@ -498,6 +578,37 @@ export default async function HomePage() {
                     );
                   })}
                 </ul>
+              )}
+            </Card>
+          ) : null}
+
+          {weekSummary ? (
+            <Card aria-labelledby="evoluciones-semana">
+              <CardHeader
+                id="evoluciones-semana"
+                title="Evoluciones de la semana"
+                description={`${weekLabel} · ${weekSummary.residents} pacientes en la residencia.`}
+              />
+              {weekSummary.rows.length === 0 ? (
+                <p className="px-5 py-4 text-sm text-muted-foreground">
+                  Todavía no hay profesionales con especialidad.{" "}
+                  {permissions.has("users.manage") ? (
+                    <Link
+                      href="/usuarios"
+                      className="font-medium text-primary-ink underline-offset-4 hover:underline"
+                    >
+                      Elegila en su usuario
+                    </Link>
+                  ) : null}
+                </p>
+              ) : (
+                <WeekSummaryList
+                  rows={weekSummary.rows}
+                  residents={weekSummary.residents}
+                  now={now}
+                  timeZone={site.timezone}
+                  hrefFor={(specialtyId) => `/evoluciones?especialidad=${specialtyId}` as Route}
+                />
               )}
             </Card>
           ) : null}

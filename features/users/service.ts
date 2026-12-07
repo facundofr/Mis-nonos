@@ -63,6 +63,25 @@ async function otherActiveAdmins(tx: Transaction, exceptMembershipId: string): P
   return row?.count ?? 0;
 }
 
+/**
+ * La especialidad de un Profesional (docs/decisions/0026): tiene que existir
+ * y estar activa; al editar se acepta la que ya tenía aunque esté inactiva.
+ */
+async function assertSpecialty(
+  tx: Transaction,
+  specialtyId: string | null,
+  current: string | null = null,
+): Promise<void> {
+  if (!specialtyId) return;
+  const [specialty] = await tx
+    .select({ active: schema.specialties.active })
+    .from(schema.specialties)
+    .where(eq(schema.specialties.id, specialtyId));
+  if (!specialty || (!specialty.active && specialtyId !== current)) {
+    throw new DomainError("Elegí la especialidad.", "specialtyId");
+  }
+}
+
 const LAST_ADMIN_MESSAGE =
   "Tiene que quedar al menos una persona de Administración activa: es la única que puede gestionar usuarios.";
 
@@ -90,6 +109,7 @@ export async function inviteMember(tx: Transaction, actor: TenantContext, input:
 
   refuseMasterRole(input.roleKey);
   const roleId = await roleIdFor(tx, input.roleKey);
+  await assertSpecialty(tx, input.specialtyId);
   const invitation = await createInvitation(tx, {
     organizationId: actor.organizationId,
     siteId: null,
@@ -98,6 +118,7 @@ export async function inviteMember(tx: Transaction, actor: TenantContext, input:
     roleId,
     phone: input.phone,
     profession: input.profession,
+    specialtyId: input.specialtyId,
     licenseNumber: input.licenseNumber,
     invitedBy: actor.userId,
   });
@@ -121,6 +142,7 @@ export async function createMemberWithoutEmail(
 
   refuseMasterRole(input.roleKey);
   const roleId = await roleIdFor(tx, input.roleKey);
+  await assertSpecialty(tx, input.specialtyId);
   const [user] = await tx
     .insert(schema.users)
     .values({
@@ -148,6 +170,7 @@ export async function createMemberWithoutEmail(
       status: "active",
       phone: input.phone,
       profession: input.profession,
+      specialtyId: input.specialtyId,
       licenseNumber: input.licenseNumber,
     })
     .returning({ id: schema.organizationMemberships.id });
@@ -200,6 +223,7 @@ export async function createMemberWithEmail(
 
   refuseMasterRole(input.roleKey);
   const roleId = await roleIdFor(tx, input.roleKey);
+  await assertSpecialty(tx, input.specialtyId);
   const [user] = await tx
     .insert(schema.users)
     .values({ name: input.name, email: input.email, passwordChangeRequired: true })
@@ -228,6 +252,7 @@ export async function createMemberWithEmail(
       status: "active",
       phone: input.phone,
       profession: input.profession,
+      specialtyId: input.specialtyId,
       licenseNumber: input.licenseNumber,
     })
     .returning({ id: schema.organizationMemberships.id });
@@ -266,12 +291,14 @@ export async function updateMember(
   }
 
   const roleId = await roleIdFor(tx, input.roleKey);
+  await assertSpecialty(tx, input.specialtyId, before.specialtyId);
   await tx
     .update(schema.organizationMemberships)
     .set({
       roleId,
       phone: input.phone,
       profession: input.profession,
+      specialtyId: input.specialtyId,
       licenseNumber: input.licenseNumber,
       usualShiftId: input.usualShiftId,
     })
@@ -282,6 +309,7 @@ export async function updateMember(
       roleKey: before.roleKey,
       phone: before.phone,
       profession: before.profession,
+      specialtyId: before.specialtyId,
       licenseNumber: before.licenseNumber,
       usualShiftId: before.usualShiftId,
     },
@@ -289,6 +317,7 @@ export async function updateMember(
       roleKey: input.roleKey,
       phone: input.phone,
       profession: input.profession,
+      specialtyId: input.specialtyId,
       licenseNumber: input.licenseNumber,
       usualShiftId: input.usualShiftId,
     },
@@ -422,6 +451,7 @@ export async function resendInvitation(
     roleId: invitation.roleId,
     phone: invitation.phone,
     profession: invitation.profession,
+    specialtyId: invitation.specialtyId,
     licenseNumber: invitation.licenseNumber,
     invitedBy: actor.userId,
   });

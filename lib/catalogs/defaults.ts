@@ -24,6 +24,7 @@ export const DEFAULT_SPECIALTIES = [
   "Fonoaudiología",
   "Odontología",
   "Podología",
+  "Acompañamiento terapéutico",
 ] as const;
 
 export const DEFAULT_DOCUMENT_TYPES = [

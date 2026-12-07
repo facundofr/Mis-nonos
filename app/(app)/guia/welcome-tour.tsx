@@ -6,6 +6,7 @@ import {
   History,
   House,
   LockKeyhole,
+  NotebookPen,
   Settings,
   Users,
   type LucideIcon,
@@ -21,6 +22,7 @@ import { completeWelcomeAction } from "./actions";
 const ICONS: Record<WelcomeIcon, LucideIcon> = {
   home: House,
   residents: Users,
+  evolutions: NotebookPen,
   handover: ArrowRightLeft,
   admission: ClipboardPlus,
   activity: History,

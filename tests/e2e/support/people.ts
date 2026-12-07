@@ -27,7 +27,7 @@ export const suffix = () => randomUUID().slice(0, 8);
  */
 export async function createUserWithoutEmail(
   admin: Page,
-  input: { name: string; roleName: string; profession?: string },
+  input: { name: string; roleName: string; profession?: string; specialty?: string },
 ): Promise<{ username: string; temporaryPassword: string }> {
   const firstName = input.name
     .split(" ")[0]!
@@ -40,7 +40,11 @@ export async function createUserWithoutEmail(
   const temporaryPassword = await admin.getByLabel("Contraseña provisoria").inputValue();
   await admin.getByRole("radio", { name: new RegExp(`^${input.roleName}`) }).check();
   // Profesional lleva su profesión escrita a mano (docs/decisions/0021).
+  // y la especialidad en la que evoluciona (docs/decisions/0026).
   if (input.profession ?? input.roleName === "Profesional") {
+    await admin.getByLabel(/^Especialidad/).selectOption({
+      label: input.specialty ?? "Medicina clínica",
+    });
     await admin.getByLabel("Profesión").fill(input.profession ?? "Enfermera");
   }
   await admin.getByRole("button", { name: "Crear usuario" }).click();

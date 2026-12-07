@@ -8,7 +8,14 @@ import { isSectionHidden } from "@/lib/navigation/hidden";
  */
 
 export type WelcomeIcon =
-  "home" | "residents" | "handover" | "admission" | "activity" | "settings" | "privacy";
+  | "home"
+  | "residents"
+  | "evolutions"
+  | "handover"
+  | "admission"
+  | "activity"
+  | "settings"
+  | "privacy";
 
 export interface WelcomeStep {
   key: string;
@@ -34,6 +41,13 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
     title: "Pacientes y emergencia",
     body: "En Pacientes buscás por nombre, habitación o DNI. El botón rojo «Emergencia» abre lo necesario para actuar: alergias, cobertura, a quién llamar y la hoja de derivación.",
     anyOf: ["emergency.view"],
+  },
+  {
+    key: "evoluciones",
+    icon: "evolutions",
+    title: "Evoluciones",
+    body: "En «Evoluciones» está la ronda de la semana: los pacientes que falta evolucionar desde el lunes. Tocás uno, escribís la evolución y pasás al siguiente. Administración ve cuántos lleva cada especialidad.",
+    anyOf: ["care.record"],
   },
   {
     key: "turno",
@@ -87,7 +101,11 @@ export const TIPS = {
   },
   ficha: {
     title: "Todo el paciente, por pestañas",
-    body: "En «Actividad» ves quién cambió qué y cuándo.",
+    body: "En «Evoluciones» leés lo que escribió cada profesional. En «Actividad» ves quién cambió qué y cuándo.",
+  },
+  evoluciones: {
+    title: "Tu ronda de la semana",
+    body: "Arriba, los pacientes que te faltan desde el lunes. Al guardar, «Siguiente» te lleva al próximo. Una evolución no se edita: si hay un error, se anula y se escribe de nuevo.",
   },
   turno: {
     title: "Entregá tu turno",
@@ -107,7 +125,7 @@ export const TIPS = {
   },
   usuarios: {
     title: "Sumá al personal",
-    body: "Quien no tiene email entra con un usuario y una contraseña provisoria que le das vos. Desactivar a alguien le corta el acceso al instante.",
+    body: "Quien no tiene email entra con un usuario y una contraseña provisoria que le das vos. A cada Profesional elegile su especialidad: así evoluciona a los pacientes. Desactivar a alguien le corta el acceso al instante.",
   },
   notificaciones: {
     title: "Tus avisos",
