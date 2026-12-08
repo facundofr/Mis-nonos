@@ -24,6 +24,8 @@ const PUBLIC_PATHS = [
   "/residencia",
   // Pantalla fija con el QR de fichaje (docs/decisions/0020).
   "/pantalla",
+  // App instalable (F4): el navegador pide el manifest sin cookies.
+  "/manifest.webmanifest",
 ];
 
 function isPublic(pathname: string): boolean {
