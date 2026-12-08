@@ -140,6 +140,48 @@ describe("Ingreso guiado", () => {
     const after = await inA((tx) => listResidents(tx, { query: "borrador" }));
     expect(after.map((row) => row.id)).toEqual([residentId]);
   });
+
+  it("dos confirmaciones simultáneas: una entra y la otra recibe el aviso de cambio concurrente", async () => {
+    const { residentId, admissionId } = await inA(async (tx) => {
+      const started = await startAdmission(
+        tx,
+        orgA.actor,
+        orgA.siteId,
+        residentInput({ firstName: "Simultáneo" }),
+      );
+      await saveContact(tx, orgA.actor, started.residentId, null, responsible, "2026-10-14");
+      return started;
+    });
+
+    // La primera confirma y deja la transacción abierta (con la fila bloqueada)
+    // hasta que la segunda ya leyó el borrador y quedó esperando el bloqueo.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let firstConfirmed!: () => void;
+    const firstDone = new Promise<void>((resolve) => (firstConfirmed = resolve));
+    const first = inA(async (tx) => {
+      await confirmAdmission(tx, orgA.actor, admissionId);
+      firstConfirmed();
+      await gate;
+    });
+    await firstDone;
+    const second = domainError(inA((tx) => confirmAdmission(tx, orgA.actor, admissionId)));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await first;
+    expect(await second).toBe(CONCURRENT_CHANGE_MESSAGE);
+
+    const audits = await owner
+      .select({ id: schema.auditEvents.id })
+      .from(schema.auditEvents)
+      .where(
+        and(
+          eq(schema.auditEvents.entityId, residentId),
+          eq(schema.auditEvents.action, "admission.confirmed"),
+        ),
+      );
+    expect(audits).toHaveLength(1);
+  });
 });
 
 describe("Pacientes", () => {

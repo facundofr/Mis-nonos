@@ -12,11 +12,14 @@ import { Notice } from "./notice";
 export function SubmitButton({
   children,
   pendingLabel = "Guardando…",
+  disabled,
   ...props
 }: Omit<ComponentProps<typeof Button>, "type"> & { pendingLabel?: string }) {
   const { pending } = useFormStatus();
+  // `disabled` va después del resto: si quien lo usa pasa disabled={false},
+  // el botón igual se bloquea mientras se guarda (F2 de la auditoría).
   return (
-    <Button type="submit" disabled={pending || props.disabled} {...props}>
+    <Button type="submit" {...props} disabled={pending || disabled}>
       {pending ? pendingLabel : children}
     </Button>
   );

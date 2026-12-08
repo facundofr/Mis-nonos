@@ -72,6 +72,20 @@ describe("serializeError", () => {
     });
   });
 
+  it("objetos que no son Error: toma su mensaje, no '[object Object]'", () => {
+    const safe = serializeError({ message: `sin conexión para ${EMAIL}`, code: "ECONNREFUSED" });
+    expect(safe.message).toBe("sin conexión para [email]");
+    expect(safe.code).toBe("ECONNREFUSED");
+    expect(JSON.stringify(safe)).not.toContain("[object Object]");
+  });
+
+  it("objetos sin mensaje: solo los nombres de las claves, nunca sus valores", () => {
+    const safe = serializeError({ email: EMAIL, intento: 3 });
+    expect(safe.type).toBe("Object");
+    expect(safe.message).toBe("Objeto sin mensaje (claves: email, intento)");
+    expect(JSON.stringify(safe)).not.toContain(EMAIL);
+  });
+
   it("formatSafeError arma un texto legible sin datos", () => {
     const text = formatSafeError(serializeError(drizzleError()));
     expect(text).toContain("code=23505");

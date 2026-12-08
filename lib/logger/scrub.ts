@@ -60,6 +60,9 @@ export function scrubText(text: string): string {
 
 /** Convierte cualquier valor lanzado en un error seguro para registrar. */
 export function serializeError(error: unknown, depth = 0): SafeError {
+  if (error !== null && typeof error === "object" && !(error instanceof Error)) {
+    return serializeErrorObject(error as Record<string, unknown>, depth);
+  }
   if (!(error instanceof Error)) {
     return { type: typeof error, message: scrubText(String(error)) };
   }
@@ -84,6 +87,32 @@ export function serializeError(error: unknown, depth = 0): SafeError {
 
   if (error.cause !== undefined && depth < 3) {
     safe.cause = serializeError(error.cause, depth + 1);
+  }
+  return safe;
+}
+
+/**
+ * Objetos lanzados que no son Error (por ejemplo, los que reenvía pg-boss al
+ * caerse la base). String() los convertía en "[object Object]" y se perdía el
+ * diagnóstico. Se toma su mensaje, si tiene, y los mismos campos seguros que
+ * de un Error; si no tiene mensaje, solo los nombres de sus claves (nunca sus
+ * valores, que pueden traer datos).
+ */
+function serializeErrorObject(value: Record<string, unknown>, depth: number): SafeError {
+  const constructorName = (value as { constructor?: { name?: string } }).constructor?.name;
+  const type =
+    typeof value.name === "string" && value.name ? value.name : constructorName || "object";
+  const message =
+    typeof value.message === "string" && value.message
+      ? scrubText(value.message)
+      : `Objeto sin mensaje (claves: ${Object.keys(value).slice(0, 10).join(", ") || "ninguna"})`;
+  const safe: SafeError = { type, message };
+  for (const field of SAFE_STRING_FIELDS) {
+    const fieldValue = value[field];
+    if (typeof fieldValue === "string" && fieldValue.length > 0) safe[field] = fieldValue;
+  }
+  if (value.cause !== undefined && depth < 3) {
+    safe.cause = serializeError(value.cause, depth + 1);
   }
   return safe;
 }

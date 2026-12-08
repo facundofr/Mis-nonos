@@ -29,14 +29,7 @@ const globalForLimiters = globalThis as unknown as {
 
 export const limiters = (globalForLimiters.residencia360Limiters ??= createLimiters());
 
-/**
- * IP del cliente. En producción la app está detrás del proxy (Caddy), que
- * escribe X-Forwarded-For y descarta el que manda el cliente (Etapa 2.6).
- */
-export function clientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers.get("x-real-ip")?.trim() || "local";
-}
+export { clientIp } from "./client-ip";
 
 /** Mensaje para cuando se superó un límite. */
 export function tooManyAttemptsMessage(retryAfterSeconds: number): string {
