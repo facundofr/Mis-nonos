@@ -6,7 +6,7 @@ import { suggestTemporaryPassword } from "@/features/users/temporary-password";
 import { inTenant } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/authorization";
 
-import { CreateWithoutEmailForm } from "../user-forms";
+import { CreateWithoutEmailForm } from "../_components/create-forms";
 
 export const metadata: Metadata = { title: "Crear usuario sin email" };
 

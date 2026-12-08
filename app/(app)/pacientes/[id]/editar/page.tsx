@@ -10,7 +10,7 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 
 import { updateResidentAction } from "../../actions";
-import { ResidentDataForm } from "../../resident-forms";
+import { ResidentDataForm } from "../../_components/resident-data-form";
 
 export const metadata: Metadata = { title: "Editar paciente" };
 

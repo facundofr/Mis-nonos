@@ -37,7 +37,7 @@ import { getSiteContext } from "@/lib/site/server";
 import { formatDateKey } from "@/lib/time/format";
 import { cn } from "@/lib/utils";
 
-import { AllergyForm, DiscardAllergyButton } from "../resident-forms";
+import { AllergyForm, DiscardAllergyButton } from "../_components/allergy-forms";
 import { PageTip } from "../../guia/page-tip";
 
 export const metadata: Metadata = { title: "Ficha del paciente" };

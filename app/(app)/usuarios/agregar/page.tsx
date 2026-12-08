@@ -6,7 +6,7 @@ import { specialtyOptions } from "@/features/care/queries";
 import { inTenant } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/authorization";
 
-import { CreateWithEmailForm } from "../user-forms";
+import { CreateWithEmailForm } from "../_components/create-forms";
 
 export const metadata: Metadata = { title: "Agregar usuario" };
 

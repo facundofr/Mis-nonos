@@ -12,7 +12,7 @@ import { requireAppContext } from "@/lib/auth/session";
 import { getSiteContext } from "@/lib/site/server";
 import { redirect } from "next/navigation";
 
-import { DischargeForm, HospitalizeForm, ReturnForm } from "../../resident-forms";
+import { DischargeForm, HospitalizeForm, ReturnForm } from "../../_components/status-forms";
 
 export const metadata: Metadata = { title: "Internación o egreso" };
 

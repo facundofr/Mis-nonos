@@ -16,7 +16,7 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 import { shiftLabel } from "@/lib/time/shifts";
 
-import { MemberForm, MemberStatusButton, ResetPasswordForm } from "../user-forms";
+import { MemberForm, MemberStatusButton, ResetPasswordForm } from "../_components/member-forms";
 
 export const metadata: Metadata = { title: "Persona" };
 

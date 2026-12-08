@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { fullName } from "@/features/residents/format";
 
 import { saveContactAction } from "../../../pacientes/actions";
-import { ContactForm } from "../../../pacientes/resident-forms";
+import { ContactForm } from "../../../pacientes/_components/contact-form";
 import { AdmissionSteps, loadDraftAdmission } from "../../_shared";
 import { completeStepAction } from "../../actions";
 import { CancelAdmissionButton } from "../confirmar/confirm-buttons";
