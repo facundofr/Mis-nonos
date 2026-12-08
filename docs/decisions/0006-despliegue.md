@@ -15,7 +15,7 @@
      - el worker y las herramientas, compilados con esbuild
        (`dist/worker`, `dist/tools`);
      - las migraciones.
-   - Base `node:24.22.1-bookworm-slim`, la última versión de Node 24 con
+   - Base `node:24.23.0-bookworm-slim` (antes 24.22.1; ver 0027), la última versión de Node 24 con
      arreglos de seguridad que tiene más de una semana.
    - El proceso corre como `node`, sin privilegios. El código es de solo
      lectura y solo se escribe en `/data/storage` y en la caché.

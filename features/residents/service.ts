@@ -443,10 +443,15 @@ export async function confirmAdmission(
   }
 
   const now = new Date();
-  await tx
+  // Condicionado al estado: si dos personas confirman a la vez, la segunda
+  // espera el bloqueo de la fila, ya no la encuentra en borrador y no repite
+  // la auditoría ni los avisos (B3 de la auditoría).
+  const confirmed = await tx
     .update(schema.admissions)
     .set({ status: "confirmed", currentStep: 4, confirmedBy: actor.userId, confirmedAt: now })
-    .where(eq(schema.admissions.id, admissionId));
+    .where(and(eq(schema.admissions.id, admissionId), eq(schema.admissions.status, "draft")))
+    .returning({ id: schema.admissions.id });
+  if (confirmed.length === 0) throw new DomainError(CONCURRENT_CHANGE_MESSAGE);
   await tx
     .update(schema.residents)
     .set({

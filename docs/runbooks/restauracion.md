@@ -100,19 +100,47 @@ Para una sola foto o una fecha: `restic snapshots` para elegir la copia y
 `restic restore <id> --target /tmp/rescate --include /data/storage/<ruta>`.
 La ruta de cada foto está en la tabla `files` (`storage_key`).
 
-## Prueba mensual (en staging)
+## Prueba mensual (automática, en el VPS compartido)
 
-1. Restaurar en staging la última copia de producción (base y fotos), con
-   los pasos de arriba.
-2. Ingresar y abrir algunas fichas y fotos.
-3. Comparar la cantidad de residentes y de eventos de auditoría con
-   producción.
-4. Anotar en `docs/runbooks/registro-restauraciones.md`: fecha, copia usada,
-   tiempo total, resultado y problemas.
+El día 1 de cada mes, `~/bin/mis-nonos/prueba-restauracion.sh` (decisión 0027) hace sola la prueba con la copia diaria del host:
 
-Staging queda con datos reales después de la prueba. Se borra al terminar
-(`docker compose down -v` en staging), salvo que staging tenga las mismas
-protecciones que producción.
+1. restaura los roles y la base en un PostgreSQL descartable, en una red sin
+   salida a internet;
+2. compara la cantidad de filas por tabla con producción, sin leer el
+   contenido de las filas;
+3. levanta la app de producción contra la copia y comprueba `/api/ready`;
+4. borra todo y avisa el resultado por Telegram. Deja una línea en
+   `~/backups/diario/restauraciones.log`.
+
+A mano, con cualquier copia: `~/bin/mis-nonos/prueba-restauracion.sh <carpeta>`.
+Cuando estén activas las copias externas (WAL-G y restic), se prueban además
+con `~/bin/mis-nonos/staging.sh probar-copias`, sobre el staging y sin datos
+reales.
+
+Anotar en `docs/runbooks/registro-restauraciones.md` las pruebas hechas a mano.
+
+## Restaurar desde un pg_dump
+
+Para las copias diarias del host (`~/backups/diario/residencia360/`) y las
+previas a cada despliegue (`~/backups/deploy/`). Se restaura sobre una base
+**nueva**: la actual queda intacta hasta confirmar.
+
+```sh
+docker stop residencia360-app-1 residencia360-worker-1
+docker exec residencia360-postgres-1 createdb -U postgres -O r360_owner residencia360_restaurada
+docker exec -i residencia360-postgres-1 pg_restore -U postgres -d residencia360_restaurada \
+  --exit-on-error < <copia>.dump
+# Comparar conteos (por ejemplo, audit_events y residents) entre las dos bases.
+docker exec residencia360-postgres-1 psql -U postgres -c \
+  "alter database residencia360 rename to residencia360_anterior"
+docker exec residencia360-postgres-1 psql -U postgres -c \
+  "alter database residencia360_restaurada rename to residencia360"
+docker start residencia360-app-1 residencia360-worker-1
+```
+
+Los roles ya existen en el servidor. En un servidor nuevo, antes del
+`pg_restore`, se aplica el `-roles.sql` con `psql -U postgres -f`. La base
+`residencia360_anterior` se borra unos días después, con confirmación.
 
 ## Las claves
 

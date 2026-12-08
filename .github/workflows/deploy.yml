@@ -1,34 +1,27 @@
-# Despliegue manual (docs/runbooks/despliegue.md): construye la imagen del
-# commit, la publica en GHCR y la despliega en el VPS por SSH.
+# Imagen de la app en GHCR (O4 de la auditoría): GitHub Actions construye y
+# publica la imagen de cada commit de main, y el VPS compartido solo la baja
+# (infra/vps-compartido/bin/mis-nonos-deploy.sh). Así no se compila en el
+# servidor de producción, que comparte sus 2 CPU con otras apps.
 #
-# Producción exige aprobación manual: el entorno "production" de GitHub se
-# configura con revisores obligatorios (Settings → Environments). Nunca se
-# despliega a producción sin esa aprobación (sección 19.3).
-#
-# Secretos de cada entorno (staging y production):
-#   DEPLOY_HOST         IP o nombre del VPS
-#   DEPLOY_USER         usuario de despliegue (sin root)
-#   DEPLOY_SSH_KEY      clave privada SSH solo para desplegar
-#   DEPLOY_KNOWN_HOSTS  huella del VPS (ssh-keyscan, verificada a mano)
-name: Deploy
+# El despliegue NO lo hace GitHub: lo corre una persona en el VPS, después de
+# que la CI del commit quedó en verde (docs/decisions/0027). Por eso este
+# flujo no tiene claves SSH ni acceso al servidor.
+name: Imagen
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
-      environment:
-        description: Entorno
-        type: choice
-        options: [staging, production]
-        required: true
       ref:
-        description: Commit a desplegar (vacío = el último de la rama elegida)
+        description: Commit (vacío = el último de main)
         required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ inputs.environment }}
+  group: imagen-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -71,30 +64,3 @@ jobs:
         run: |
           docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD aquasec/trivy:0.76.1 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$IMAGE"
-
-  deploy:
-    name: Desplegar en ${{ inputs.environment }}
-    needs: image
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    environment: ${{ inputs.environment }}
-    steps:
-      - name: Clave SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
-          chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-      - name: Desplegar
-        env:
-          DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-          COMMIT: ${{ needs.image.outputs.commit }}
-        run: |
-          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            "$DEPLOY_TARGET" bash /opt/residencia360/infra/deploy/deploy.sh "$COMMIT"
-      - name: Borrar la clave
-        if: always()
-        run: rm -f ~/.ssh/deploy

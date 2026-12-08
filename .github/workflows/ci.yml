@@ -43,7 +43,7 @@ jobs:
       - name: Migraciones coherentes con el esquema
         run: corepack pnpm exec drizzle-kit check
       - name: Vulnerabilidades conocidas (dependencias de producción)
-        run: corepack pnpm audit --prod --audit-level high
+        run: corepack pnpm audit --prod --audit-level moderate
       - name: Pruebas de integración (PostgreSQL 18 en Docker)
         run: corepack pnpm test:integration
       - name: Compilación de la app, el worker y las herramientas

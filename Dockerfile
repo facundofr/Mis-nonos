@@ -7,7 +7,7 @@
 #
 # Versiones fijadas: docs/decisions/0001 y 0006.
 
-ARG NODE_IMAGE=node:24.22.1-bookworm-slim
+ARG NODE_IMAGE=node:24.23.0-bookworm-slim
 
 # --- Dependencias -----------------------------------------------------------
 FROM ${NODE_IMAGE} AS deps
@@ -41,6 +41,12 @@ ENV NODE_ENV=production \
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/pnpm /usr/local/bin/pnpx /opt/yarn-*
+
+# La imagen oficial de Node sale cada tanto y Debian publica arreglos de
+# seguridad en el medio: se instalan al construir (sin paquetes nuevos).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 
 # El código queda de root y solo de lectura para el proceso, que corre como
 # "node" (sin privilegios). Solo puede escribir en las fotos y en la caché.
