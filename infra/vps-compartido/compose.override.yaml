@@ -1,0 +1,35 @@
+# Adaptación del VPS compartido (mis-nonos.facundofr.com). Se usa siempre
+# junto con infra/compose/production.yaml (ver README.md de esta carpeta).
+#
+# - Los puertos 80 y 443 los tiene el nginx del host, que comparten otras
+#   apps: Caddy no arranca (perfil que nunca se activa) y la app se publica
+#   solo en el loopback, en el 3400 (el 3000 lo usa otra app).
+# - Límites de memoria y CPU (O6 de la auditoría): que ninguna app del VPS
+#   deje sin recursos a las otras. Consumo medido el 08/12/2026: app 96 MB,
+#   worker 93 MB, postgres 42 MB. Los topes dejan margen para picos (PDF,
+#   compilación de páginas, consultas grandes).
+services:
+  caddy:
+    profiles: ["caddy-deshabilitado"]
+
+  app:
+    ports:
+      - "127.0.0.1:3400:3000"
+    mem_limit: 640m
+    cpus: 1.0
+
+  worker:
+    mem_limit: 320m
+    cpus: 0.5
+
+  migrate:
+    mem_limit: 384m
+    cpus: 1.0
+
+  postgres:
+    mem_limit: 768m
+    cpus: 1.0
+
+  backup:
+    mem_limit: 384m
+    cpus: 0.5

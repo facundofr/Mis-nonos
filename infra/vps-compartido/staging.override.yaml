@@ -1,0 +1,68 @@
+# Staging en el mismo VPS (O5 de la auditoría). Se usa junto con
+# infra/compose/production.yaml y el proyecto "residencia360-staging" (ver
+# bin/staging.sh): misma imagen y mismo compose que producción, con otra base,
+# otros secretos y SOLO datos sintéticos. No tiene dominio público: se entra
+# por un túnel SSH a 127.0.0.1:3401.
+#
+# Extras que producción no tiene:
+#   - mailpit: recibe todos los emails (nada sale a internet);
+#   - s3: SeaweedFS como almacenamiento compatible con S3, para probar de
+#     punta a punta las copias externas (WAL-G y restic) antes de activarlas
+#     en producción con un bucket real (D1 y D3 de la auditoría);
+#   - la base publicada en 127.0.0.1:5442, para que las e2e creen sus datos.
+services:
+  caddy:
+    profiles: ["caddy-deshabilitado"]
+
+  app:
+    ports:
+      - "127.0.0.1:3401:3000"
+    mem_limit: 512m
+    cpus: 0.5
+
+  worker:
+    mem_limit: 256m
+    cpus: 0.25
+
+  migrate:
+    mem_limit: 384m
+    cpus: 0.5
+
+  postgres:
+    ports:
+      - "127.0.0.1:5442:5432"
+    mem_limit: 512m
+    cpus: 0.5
+
+  backup:
+    mem_limit: 256m
+    cpus: 0.25
+    depends_on:
+      s3:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025"
+    mem_limit: 96m
+    cpus: 0.25
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+  s3:
+    image: chrislusf/seaweedfs:4.57
+    restart: unless-stopped
+    command: ["server", "-s3", "-dir=/data", "-volume.max=4", "-master.volumeSizeLimitMB=256"]
+    volumes:
+      - s3data:/data
+    mem_limit: 256m
+    cpus: 0.25
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+volumes:
+  s3data:
