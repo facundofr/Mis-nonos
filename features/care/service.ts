@@ -1,4 +1,4 @@
-import { and, eq, isNull, max } from "drizzle-orm";
+import { and, eq, isNull, max, sql } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import { diffChanges, recordAudit } from "@/lib/audit";
@@ -7,13 +7,15 @@ import type { TenantContext } from "@/lib/db/tenant";
 import { DomainError } from "@/lib/errors";
 import { fromLocal } from "@/lib/time/zoned";
 
-import type {
-  CloseEmergencyInput,
-  EmergencyInput,
-  EncounterInput,
-  ProfessionalInput,
-  SpecialtyInput,
-  VoidEncounterInput,
+import {
+  EVOLUTION_REASON,
+  type CloseEmergencyInput,
+  type EmergencyInput,
+  type EncounterInput,
+  type EvolutionInput,
+  type ProfessionalInput,
+  type SpecialtyInput,
+  type VoidEncounterInput,
 } from "./schemas";
 
 /*
@@ -22,6 +24,9 @@ import type {
  * - una atención o una emergencia se registra sobre un paciente activo o
  *   internado fuera, y no puede ser futura;
  * - una atención no se corrige: se anula con motivo y se registra de nuevo;
+ *   la anula quien la registró o quien gestiona el cuidado (0026);
+ * - una evolución es una atención en la residencia con la especialidad de la
+ *   cuenta del Profesional que la escribe (0026);
  * - una emergencia se cierra con el resultado.
  * Los permisos los verifica la Server Action (y la base, en sus políticas).
  * La auditoría no copia textos clínicos (quedan en su tabla): registra qué
@@ -273,12 +278,87 @@ export async function recordEncounter(
   return row!.id;
 }
 
+/**
+ * Evolución de un Profesional (docs/decisions/0026): una atención en la
+ * residencia con la especialidad de su cuenta, sin elegir profesional
+ * (quien la escribe es quien atendió).
+ */
+export async function recordEvolution(
+  tx: Transaction,
+  actor: TenantContext,
+  input: EvolutionInput & { residentId: string },
+  now = new Date(),
+): Promise<string> {
+  const [membership] = await tx
+    .select({
+      specialtyId: schema.organizationMemberships.specialtyId,
+      specialtyActive: schema.specialties.active,
+    })
+    .from(schema.organizationMemberships)
+    .leftJoin(
+      schema.specialties,
+      eq(schema.specialties.id, schema.organizationMemberships.specialtyId),
+    )
+    .where(
+      and(
+        eq(schema.organizationMemberships.userId, actor.userId),
+        eq(schema.organizationMemberships.organizationId, actor.organizationId),
+      ),
+    );
+  if (!membership?.specialtyId) {
+    throw new DomainError(
+      "Tu cuenta no tiene especialidad: pedile a Administración que la cargue en tu ficha de usuario.",
+    );
+  }
+  if (!membership.specialtyActive) {
+    throw new DomainError("Tu especialidad está desactivada: avisale a Administración.");
+  }
+  return recordEncounter(
+    tx,
+    actor,
+    {
+      residentId: input.residentId,
+      specialtyId: membership.specialtyId,
+      professionalId: null,
+      occurredDate: input.occurredDate,
+      occurredTime: input.occurredTime,
+      location: "in_house",
+      reason: EVOLUTION_REASON,
+      notes: input.notes,
+      instructions: input.instructions,
+      nextControlOn: input.nextControlOn,
+    },
+    now,
+  );
+}
+
+/** ¿Quien actúa gestiona el cuidado? (la misma función que usan las políticas). */
+async function canManageCare(tx: Transaction): Promise<boolean> {
+  const result = await tx.execute<{ allowed: boolean }>(
+    sql`select app.current_user_can('care.manage') as allowed`,
+  );
+  return result.rows[0]?.allowed === true;
+}
+
 export async function voidEncounter(
   tx: Transaction,
   actor: TenantContext,
   encounterId: string,
   input: VoidEncounterInput,
 ): Promise<void> {
+  const [current] = await tx
+    .select({
+      createdBy: schema.careEncounters.createdBy,
+      voidedAt: schema.careEncounters.voidedAt,
+    })
+    .from(schema.careEncounters)
+    .where(eq(schema.careEncounters.id, encounterId));
+  if (!current || current.voidedAt) {
+    throw new DomainError("Esa atención no existe o ya está anulada.");
+  }
+  if (current.createdBy !== actor.userId && !(await canManageCare(tx))) {
+    throw new DomainError("Solo la puede anular quien la registró o Administración.");
+  }
   const updated = await tx
     .update(schema.careEncounters)
     .set({ voidedAt: new Date(), voidedBy: actor.userId, voidReason: input.voidReason })

@@ -114,8 +114,12 @@ function CopyLink({ link }: { link: string }) {
 type ProfileDefaults = {
   phone?: string | null;
   profession?: string | null;
+  specialtyId?: string | null;
   licenseNumber?: string | null;
 };
+
+/** Especialidades que se pueden elegir para un Profesional (las activas). */
+export type SpecialtyOption = { id: string; name: string };
 
 function PhoneField({
   state,
@@ -145,18 +149,20 @@ function PhoneField({
 }
 
 /**
- * El rol y, solo para Profesional, la profesión (obligatoria) y la matrícula
- * (docs/decisions/0021). Con otro rol esos campos no se muestran y se
- * guardan vacíos.
+ * El rol y, solo para Profesional, la especialidad y la profesión
+ * (obligatorias) y la matrícula (docs/decisions/0021 y 0026). Con otro rol
+ * esos campos no se muestran y se guardan vacíos.
  */
 function RoleAndProfession({
   state,
   defaults,
   defaultRole,
+  specialties,
 }: {
   state: FormState<unknown>;
   defaults?: ProfileDefaults;
   defaultRole: string;
+  specialties: SpecialtyOption[];
 }) {
   const values = state?.values;
   const [roleKey, setRoleKey] = useState(values?.roleKey ?? defaultRole);
@@ -170,6 +176,29 @@ function RoleAndProfession({
       />
       {isProfessional ? (
         <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            id="specialtyId"
+            label="Especialidad"
+            required
+            hint="Sus evoluciones quedan en esta especialidad."
+            error={state?.fieldErrors?.specialtyId}
+            className="sm:col-span-2"
+          >
+            {(control) => (
+              <Select
+                {...control}
+                name="specialtyId"
+                defaultValue={values?.specialtyId ?? defaults?.specialtyId ?? ""}
+              >
+                <option value="">Elegí una especialidad</option>
+                {specialties.map((specialty) => (
+                  <option key={specialty.id} value={specialty.id}>
+                    {specialty.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Field
             id="profession"
             label="Profesión"
@@ -203,6 +232,7 @@ function RoleAndProfession({
       ) : (
         <>
           <input type="hidden" name="profession" value="" />
+          <input type="hidden" name="specialtyId" value="" />
           <input type="hidden" name="licenseNumber" value="" />
         </>
       )}
@@ -214,7 +244,7 @@ function RoleAndProfession({
  * Agregar usuario con email (docs/decisions/0018): la app genera una
  * contraseña provisoria y se la manda; al primer ingreso elige una propia.
  */
-export function CreateWithEmailForm() {
+export function CreateWithEmailForm({ specialties }: { specialties: SpecialtyOption[] }) {
   const [state, action] = useActionState<FormState<CreatedWithEmailResult>, FormData>(
     createWithEmailAction,
     null,
@@ -290,14 +320,14 @@ export function CreateWithEmailForm() {
         )}
       </Field>
       <PhoneField state={state} />
-      <RoleAndProfession state={state} defaultRole="asistente" />
+      <RoleAndProfession state={state} defaultRole="asistente" specialties={specialties} />
       <FormMessage state={state} />
       <SubmitButton pendingLabel="Creando…">Crear usuario y mandar contraseña</SubmitButton>
     </form>
   );
 }
 
-export function InviteForm() {
+export function InviteForm({ specialties }: { specialties: SpecialtyOption[] }) {
   const [state, action] = useActionState<FormState<InvitationResult>, FormData>(inviteAction, null);
   if (state?.data) {
     return (
@@ -333,7 +363,7 @@ export function InviteForm() {
         )}
       </Field>
       <PhoneField state={state} />
-      <RoleAndProfession state={state} defaultRole="asistente" />
+      <RoleAndProfession state={state} defaultRole="asistente" specialties={specialties} />
       <FormMessage state={state} />
       <SubmitButton pendingLabel="Enviando…">Enviar invitación</SubmitButton>
       <FieldMessage className="text-center">
@@ -343,7 +373,13 @@ export function InviteForm() {
   );
 }
 
-export function CreateWithoutEmailForm({ suggestedPassword }: { suggestedPassword: string }) {
+export function CreateWithoutEmailForm({
+  suggestedPassword,
+  specialties,
+}: {
+  suggestedPassword: string;
+  specialties: SpecialtyOption[];
+}) {
   const [state, action] = useActionState<FormState, FormData>(createWithoutEmailAction, null);
   const values = state?.values;
   return (
@@ -388,7 +424,7 @@ export function CreateWithoutEmailForm({ suggestedPassword }: { suggestedPasswor
         )}
       </Field>
       <PhoneField state={state} />
-      <RoleAndProfession state={state} defaultRole="asistente" />
+      <RoleAndProfession state={state} defaultRole="asistente" specialties={specialties} />
       <FormMessage state={state} />
       <SubmitButton pendingLabel="Creando…">Crear usuario</SubmitButton>
     </form>
@@ -399,16 +435,19 @@ export function MemberForm({
   membershipId,
   defaults,
   shifts,
+  specialties,
 }: {
   membershipId: string;
   defaults: {
     roleKey: string;
     phone: string | null;
     profession: string | null;
+    specialtyId: string | null;
     licenseNumber: string | null;
     usualShiftId: string | null;
   };
   shifts: { id: string; label: string }[];
+  specialties: SpecialtyOption[];
 }) {
   const [state, action] = useActionState<FormState, FormData>(
     updateMemberAction.bind(null, membershipId),
@@ -417,7 +456,12 @@ export function MemberForm({
   const values = state?.values;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
-      <RoleAndProfession state={state} defaults={defaults} defaultRole={defaults.roleKey} />
+      <RoleAndProfession
+        state={state}
+        defaults={defaults}
+        defaultRole={defaults.roleKey}
+        specialties={specialties}
+      />
       <Field
         id="usualShiftId"
         label="Turno habitual"

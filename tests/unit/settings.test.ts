@@ -3,8 +3,14 @@ import { describe, expect, it } from "vitest";
 import { shiftSchema, siteSettingsSchema } from "@/features/settings/schemas";
 import { documentKeyFrom } from "@/features/settings/service";
 import { shiftMinutes, shiftsOverlap } from "@/features/settings/shift-rules";
-import { createWithoutEmailSchema, inviteSchema } from "@/features/users/schemas";
+import {
+  createWithoutEmailSchema,
+  inviteSchema,
+  updateMemberSchema,
+} from "@/features/users/schemas";
 import { suggestTemporaryPassword } from "@/features/users/temporary-password";
+
+const SPECIALTY_ID = "7f1c2a9e-3b4d-4e5f-8a6b-1c2d3e4f5a6b";
 
 describe("Turnos que se superponen", () => {
   const morning = { startsAt: "06:00", endsAt: "14:00" };
@@ -99,6 +105,7 @@ describe("Formularios de usuarios", () => {
       email: "laura@ejemplo.com",
       roleKey: "profesional",
       phone: "",
+      specialtyId: SPECIALTY_ID,
       licenseNumber: "",
     };
     const missing = inviteSchema.safeParse({ ...input, profession: " " });
@@ -109,12 +116,50 @@ describe("Formularios de usuarios", () => {
     );
   });
 
+  it("Profesional elige su especialidad; los otros roles no la guardan", () => {
+    const input = {
+      name: "Laura Pereyra",
+      email: "laura@ejemplo.com",
+      roleKey: "profesional",
+      phone: "",
+      profession: "Kinesióloga",
+      licenseNumber: "",
+    };
+    const missing = inviteSchema.safeParse({ ...input, specialtyId: "" });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues.map((issue) => issue.path)).toEqual([["specialtyId"]]);
+    expect(inviteSchema.safeParse({ ...input, specialtyId: "kinesio" }).success).toBe(false);
+    expect(inviteSchema.parse({ ...input, specialtyId: SPECIALTY_ID }).specialtyId).toBe(
+      SPECIALTY_ID,
+    );
+    // Con otro rol, aunque llegue, no se guarda.
+    expect(
+      inviteSchema.parse({
+        ...input,
+        roleKey: "asistente",
+        profession: "",
+        specialtyId: SPECIALTY_ID,
+      }).specialtyId,
+    ).toBeNull();
+    expect(
+      updateMemberSchema.parse({
+        roleKey: "admin",
+        phone: "",
+        profession: "",
+        specialtyId: SPECIALTY_ID,
+        licenseNumber: "",
+        usualShiftId: "",
+      }).specialtyId,
+    ).toBeNull();
+  });
+
   it("el usuario sin email va en minúsculas y sin caracteres raros", () => {
     const input = {
       name: "Jorge Suárez",
       roleKey: "profesional",
       phone: "",
       profession: "Enfermera",
+      specialtyId: SPECIALTY_ID,
       licenseNumber: "",
       temporaryPassword: "k7m2-p9qx-4rtz",
     };

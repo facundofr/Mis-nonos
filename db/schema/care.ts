@@ -63,6 +63,8 @@ function carePolicies(table: string, read: string, write: string) {
 
 export const SPECIALTY_NAME_MAX_LENGTH = 60;
 export const CARE_TEXT_MAX_LENGTH = 2000;
+/** Observaciones e indicaciones de una atención: una evolución de psicología puede ser larga (0026). */
+export const ENCOUNTER_TEXT_MAX_LENGTH = 4000;
 export const CARE_SHORT_TEXT_MAX_LENGTH = 200;
 
 /** Especialidades (8.7): catálogo de la residencia. */
@@ -189,8 +191,8 @@ export const careEncounters = pgTable(
     ),
     check(
       "care_encounters_texts_check",
-      sql`(${t.notes} is null or length(${t.notes}) <= ${sql.raw(String(CARE_TEXT_MAX_LENGTH))})
-        and (${t.instructions} is null or length(${t.instructions}) <= ${sql.raw(String(CARE_TEXT_MAX_LENGTH))})`,
+      sql`(${t.notes} is null or length(${t.notes}) <= ${sql.raw(String(ENCOUNTER_TEXT_MAX_LENGTH))})
+        and (${t.instructions} is null or length(${t.instructions}) <= ${sql.raw(String(ENCOUNTER_TEXT_MAX_LENGTH))})`,
     ),
     // Anular exige quién, cuándo y por qué, juntos.
     check(

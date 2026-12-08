@@ -37,23 +37,50 @@ export const ROLE_DESCRIPTIONS: Record<SystemRoleKey, string> = {
   asistente:
     "Ve a los pacientes y su ficha de emergencia, y ficha con el QR. No carga ni edita nada.",
   profesional:
-    "Registra atenciones, hace el traspaso de turno y registra emergencias. No edita datos.",
+    "Evoluciona a los pacientes en su especialidad, registra atenciones y emergencias y hace el traspaso de turno. No edita datos.",
   admin: "Todo: pacientes, ingresos, cuotas, personal, usuarios y configuración.",
   master: "Lo mismo que Administración, más el registro completo de cambios.",
 };
 
-/** Profesional lleva su profesión escrita a mano (Kinesiólogo, Médica, Nutricionista…). */
+/**
+ * Profesional lleva su profesión escrita a mano (Kinesiólogo, Médica,
+ * Nutricionista…) y su especialidad del catálogo, que es donde quedan sus
+ * evoluciones (docs/decisions/0026). Con otro rol, la especialidad no se guarda.
+ */
 function requireProfession(
-  value: { roleKey: string; profession: string | null },
+  value: { roleKey: string; profession: string | null; specialtyId: string | null },
   ctx: z.RefinementCtx,
 ) {
-  if (value.roleKey === "profesional" && !value.profession) {
+  if (value.roleKey !== "profesional") return;
+  if (!value.profession) {
     ctx.addIssue({
       code: "custom",
       path: ["profession"],
       message: "Escribí la profesión, por ejemplo Kinesiólogo.",
     });
   }
+  if (!value.specialtyId) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["specialtyId"],
+      message: "Elegí la especialidad: ahí quedan sus evoluciones.",
+    });
+  }
+}
+
+/** Uuid opcional de un select: vacío o ausente es null. */
+const specialtyId = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || "")
+  .refine((value) => value === "" || z.uuid().safeParse(value).success, "Elegí una especialidad.")
+  .transform((value) => value || null);
+
+/** Fuera del rol Profesional la especialidad no se guarda. */
+function onlyForProfessional<T extends { roleKey: string; specialtyId: string | null }>(
+  value: T,
+): T {
+  return value.roleKey === "profesional" ? value : { ...value, specialtyId: null };
 }
 
 const password = z
@@ -68,9 +95,11 @@ export const inviteSchema = z
     roleKey: roleKeySchema,
     phone,
     profession: optionalText(60),
+    specialtyId,
     licenseNumber: optionalText(40),
   })
-  .superRefine(requireProfession);
+  .superRefine(requireProfession)
+  .transform(onlyForProfessional);
 export type InviteInput = z.infer<typeof inviteSchema>;
 
 export const createWithoutEmailSchema = z
@@ -86,10 +115,12 @@ export const createWithoutEmailSchema = z
     roleKey: roleKeySchema,
     phone,
     profession: optionalText(60),
+    specialtyId,
     licenseNumber: optionalText(40),
     temporaryPassword: password,
   })
-  .superRefine(requireProfession);
+  .superRefine(requireProfession)
+  .transform(onlyForProfessional);
 export type CreateWithoutEmailInput = z.infer<typeof createWithoutEmailSchema>;
 
 export const updateMemberSchema = z
@@ -97,6 +128,7 @@ export const updateMemberSchema = z
     roleKey: anyRoleKeySchema,
     phone,
     profession: optionalText(60),
+    specialtyId,
     licenseNumber: optionalText(40),
     usualShiftId: z
       .string()
@@ -104,7 +136,8 @@ export const updateMemberSchema = z
       .refine((value) => value === "" || z.uuid().safeParse(value).success, "Elegí un turno.")
       .transform((value) => value || null),
   })
-  .superRefine(requireProfession);
+  .superRefine(requireProfession)
+  .transform(onlyForProfessional);
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
 
 export const profileSchema = z.object({

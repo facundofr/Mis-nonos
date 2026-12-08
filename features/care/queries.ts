@@ -72,6 +72,27 @@ export async function listSpecialties(
   }));
 }
 
+/**
+ * Las especialidades para elegir en un formulario: las activas, y también
+ * `keep` aunque esté desactivada (la que ya tenía la persona).
+ */
+export async function specialtyOptions(
+  tx: Transaction,
+  keep: string | null = null,
+): Promise<{ id: string; name: string }[]> {
+  const rows = await tx
+    .select({
+      id: schema.specialties.id,
+      name: schema.specialties.name,
+      active: schema.specialties.active,
+    })
+    .from(schema.specialties)
+    .orderBy(asc(schema.specialties.position), asc(schema.specialties.name));
+  return rows
+    .filter((row) => row.active || row.id === keep)
+    .map((row) => ({ id: row.id, name: row.name }));
+}
+
 export async function getSpecialty(tx: Transaction, specialtyId: string) {
   const [row] = await tx
     .select({
@@ -170,6 +191,8 @@ export interface EncounterRow {
   nextControlOn: string | null;
   createdBy: string;
   authorName: string;
+  /** La profesión de quien la registró, si es Profesional (0021). */
+  authorProfession: string | null;
   createdAt: Date;
   voidedAt: Date | null;
   voidReason: string | null;
@@ -177,6 +200,7 @@ export interface EncounterRow {
 }
 
 const voider = aliasedTable(schema.users, "voider");
+const authorMembership = aliasedTable(schema.organizationMemberships, "author_membership");
 
 function selectEncounters(tx: Transaction) {
   return tx
@@ -198,6 +222,7 @@ function selectEncounters(tx: Transaction) {
       nextControlOn: schema.careEncounters.nextControlOn,
       createdBy: schema.careEncounters.createdBy,
       authorName: schema.users.name,
+      authorProfession: authorMembership.profession,
       createdAt: schema.careEncounters.createdAt,
       voidedAt: schema.careEncounters.voidedAt,
       voidReason: schema.careEncounters.voidReason,
@@ -211,7 +236,14 @@ function selectEncounters(tx: Transaction) {
       schema.professionals,
       eq(schema.professionals.id, schema.careEncounters.professionalId),
     )
-    .leftJoin(voider, eq(voider.id, schema.careEncounters.voidedBy));
+    .leftJoin(voider, eq(voider.id, schema.careEncounters.voidedBy))
+    .leftJoin(
+      authorMembership,
+      and(
+        eq(authorMembership.userId, schema.careEncounters.createdBy),
+        eq(authorMembership.organizationId, schema.careEncounters.organizationId),
+      ),
+    );
 }
 
 /** Atenciones de la sede, de la más nueva a la más vieja (incluye las anuladas, marcadas). */
@@ -239,6 +271,220 @@ export async function getEncounter(
 ): Promise<EncounterRow | null> {
   const [row] = await selectEncounters(tx).where(eq(schema.careEncounters.id, encounterId));
   return row ?? null;
+}
+
+/** La última atención vigente (sin anular) de una especialidad para un paciente. */
+export async function lastEncounterOf(
+  tx: Transaction,
+  options: { residentId: string; specialtyId: string },
+): Promise<EncounterRow | null> {
+  const [row] = await selectEncounters(tx)
+    .where(
+      and(
+        eq(schema.careEncounters.residentId, options.residentId),
+        eq(schema.careEncounters.specialtyId, options.specialtyId),
+        isNull(schema.careEncounters.voidedAt),
+      ),
+    )
+    .orderBy(desc(schema.careEncounters.occurredAt), desc(schema.careEncounters.id))
+    .limit(1);
+  return row ?? null;
+}
+
+// Evoluciones de los profesionales (docs/decisions/0026) -------------------
+
+/** Las especialidades con alguna atención del paciente (para filtrar su línea de tiempo). */
+export async function residentEncounterSpecialties(
+  tx: Transaction,
+  residentId: string,
+): Promise<{ id: string; name: string }[]> {
+  return tx
+    .selectDistinct({
+      id: schema.specialties.id,
+      name: schema.specialties.name,
+      position: schema.specialties.position,
+    })
+    .from(schema.careEncounters)
+    .innerJoin(schema.specialties, eq(schema.specialties.id, schema.careEncounters.specialtyId))
+    .where(eq(schema.careEncounters.residentId, residentId))
+    .orderBy(asc(schema.specialties.position), asc(schema.specialties.name))
+    .then((rows) => rows.map(({ id, name }) => ({ id, name })));
+}
+
+export interface MySpecialty {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+/** La especialidad de la cuenta en la residencia activa (solo Profesional la tiene). */
+export async function mySpecialty(tx: Transaction, userId: string): Promise<MySpecialty | null> {
+  const [row] = await tx
+    .select({
+      id: schema.specialties.id,
+      name: schema.specialties.name,
+      active: schema.specialties.active,
+    })
+    .from(schema.organizationMemberships)
+    .innerJoin(
+      schema.specialties,
+      eq(schema.specialties.id, schema.organizationMemberships.specialtyId),
+    )
+    .where(
+      and(
+        eq(schema.organizationMemberships.userId, userId),
+        eq(schema.organizationMemberships.organizationId, sql`(select app.current_org_id())`),
+        eq(schema.organizationMemberships.status, "active"),
+      ),
+    );
+  return row ?? null;
+}
+
+export interface RoundRow {
+  residentId: string;
+  firstName: string;
+  lastName: string;
+  roomLabel: string | null;
+  status: string;
+  /** La última evolución (o atención) vigente de la especialidad. */
+  lastAt: Date | null;
+  lastAuthorId: string | null;
+  lastAuthorName: string | null;
+  /** Ya tiene una desde el lunes de esta semana. */
+  doneThisWeek: boolean;
+}
+
+/**
+ * La ronda de la semana de una especialidad: cada paciente activo o
+ * internado fuera, con su última atención vigente de la especialidad y
+ * quién la registró. Por número de habitación y apellido, como se recorre
+ * la casa.
+ */
+export async function weeklyRound(
+  tx: Transaction,
+  options: { siteId: string; specialtyId: string; weekStart: Date },
+): Promise<RoundRow[]> {
+  const latest = tx
+    .selectDistinctOn([schema.careEncounters.residentId], {
+      residentId: schema.careEncounters.residentId,
+      lastAt: sql<string>`${schema.careEncounters.occurredAt}`.as("last_at"),
+      authorId: sql<string>`${schema.careEncounters.createdBy}`.as("author_id"),
+    })
+    .from(schema.careEncounters)
+    .where(
+      and(
+        eq(schema.careEncounters.siteId, options.siteId),
+        eq(schema.careEncounters.specialtyId, options.specialtyId),
+        isNull(schema.careEncounters.voidedAt),
+      ),
+    )
+    .orderBy(
+      schema.careEncounters.residentId,
+      desc(schema.careEncounters.occurredAt),
+      desc(schema.careEncounters.id),
+    )
+    .as("latest");
+  const rows = await tx
+    .select({
+      residentId: schema.residents.id,
+      firstName: schema.residents.firstName,
+      lastName: schema.residents.lastName,
+      roomLabel: schema.residents.roomLabel,
+      status: schema.residents.status,
+      lastAt: latest.lastAt,
+      lastAuthorId: latest.authorId,
+      lastAuthorName: schema.users.name,
+    })
+    .from(schema.residents)
+    .leftJoin(latest, eq(latest.residentId, schema.residents.id))
+    .leftJoin(schema.users, eq(schema.users.id, latest.authorId))
+    .where(
+      and(
+        eq(schema.residents.siteId, options.siteId),
+        inArray(schema.residents.status, ["active", "hospitalized"]),
+      ),
+    )
+    .orderBy(
+      // Habitaciones como números: la 7 antes que la 12 ("12B" va con la 12).
+      sql`nullif(substring(${schema.residents.roomLabel} from '^[0-9]+'), '')::int asc nulls last`,
+      sql`${schema.residents.roomLabel} asc nulls last`,
+      asc(schema.residents.lastName),
+      asc(schema.residents.firstName),
+    );
+  return rows.map((row) => {
+    const lastAt = row.lastAt ? new Date(row.lastAt) : null;
+    return {
+      ...row,
+      lastAt,
+      doneThisWeek: lastAt !== null && lastAt.getTime() >= options.weekStart.getTime(),
+    };
+  });
+}
+
+/** Cuántos de la ronda faltan: solo cuentan los pacientes que están en la residencia. */
+export function roundProgress(rows: readonly RoundRow[]): { done: number; total: number } {
+  const inHouse = rows.filter((row) => row.status === "active");
+  return { done: inHouse.filter((row) => row.doneThisWeek).length, total: inHouse.length };
+}
+
+export interface SpecialtyWeekRow {
+  specialtyId: string;
+  name: string;
+  /** Profesionales con cuenta activa en la especialidad. */
+  professionals: number;
+  /** Pacientes en la residencia con una atención vigente desde el lunes. */
+  done: number;
+  lastAt: Date | null;
+}
+
+/**
+ * Evoluciones de la semana por especialidad, para Administración: las
+ * especialidades con profesionales con cuenta o con atenciones esta semana.
+ */
+export async function weekSummaryBySpecialty(
+  tx: Transaction,
+  options: { siteId: string; weekStart: Date },
+): Promise<{ residents: number; rows: SpecialtyWeekRow[] }> {
+  const weekStart = options.weekStart.toISOString();
+  const [inHouse] = await tx
+    .select({ total: count() })
+    .from(schema.residents)
+    .where(and(eq(schema.residents.siteId, options.siteId), eq(schema.residents.status, "active")));
+  // Las subconsultas nombran specialties.id a mano: drizzle la escribe sin tabla.
+  const rows = await tx
+    .select({
+      specialtyId: schema.specialties.id,
+      name: schema.specialties.name,
+      professionals: sql<number>`(
+        select count(*)::int from organization_memberships m
+        where m.specialty_id = specialties.id and m.status = 'active'
+      )`,
+      done: sql<number>`(
+        select count(distinct e.resident_id)::int
+        from care_encounters e
+        join residents r on r.id = e.resident_id
+        where e.specialty_id = specialties.id
+          and e.site_id = ${options.siteId}
+          and e.voided_at is null
+          and e.occurred_at >= ${weekStart}::timestamptz
+          and r.status = 'active'
+      )`,
+      lastAt: sql<string | null>`(
+        select max(e.occurred_at) from care_encounters e
+        where e.specialty_id = specialties.id
+          and e.site_id = ${options.siteId}
+          and e.voided_at is null
+      )`,
+    })
+    .from(schema.specialties)
+    .where(eq(schema.specialties.active, true))
+    .orderBy(asc(schema.specialties.position), asc(schema.specialties.name));
+  return {
+    residents: inHouse?.total ?? 0,
+    rows: rows
+      .filter((row) => row.professionals > 0 || row.done > 0)
+      .map((row) => ({ ...row, lastAt: row.lastAt ? new Date(row.lastAt) : null })),
+  };
 }
 
 export interface LastVisitRow {

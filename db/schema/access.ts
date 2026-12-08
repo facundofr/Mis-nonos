@@ -13,6 +13,7 @@ import {
 
 import { appRole, createdAt, primaryId, updatedAt } from "./_shared";
 import { users } from "./auth";
+import { specialties } from "./care";
 import { shifts } from "./catalogs";
 import { organizations, sites } from "./tenancy";
 
@@ -98,6 +99,9 @@ export const organizationMemberships = pgTable(
     status: text("status").notNull().default("active"),
     phone: text("phone"),
     profession: text("profession"),
+    // Especialidad de quien tiene el rol Profesional (docs/decisions/0026): sus
+    // evoluciones quedan en esa especialidad.
+    specialtyId: uuid("specialty_id"),
     licenseNumber: text("license_number"),
     // Turno habitual (DC-05): "Enfermería · Turno mañana" y el filtro "En
     // turno ahora" de Empleados. La asignación real de turnos llega en la fase 5.
@@ -111,6 +115,11 @@ export const organizationMemberships = pgTable(
       name: "organization_memberships_shift_organization_fk",
       columns: [t.usualShiftId, t.organizationId],
       foreignColumns: [shifts.id, shifts.organizationId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "organization_memberships_specialty_organization_fk",
+      columns: [t.specialtyId, t.organizationId],
+      foreignColumns: [specialties.id, specialties.organizationId],
     }).onDelete("restrict"),
     index("organization_memberships_user_idx").on(t.userId),
     index("organization_memberships_role_idx").on(t.roleId),

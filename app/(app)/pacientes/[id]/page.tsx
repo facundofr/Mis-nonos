@@ -1,10 +1,11 @@
-import { MessageCircle, Pencil, Phone, Siren, TriangleAlert } from "lucide-react";
+import { MessageCircle, NotebookPen, Pencil, Phone, Siren, TriangleAlert } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { ActivityList } from "@/components/activity/activity-list";
+import { EvolutionTimeline } from "@/components/care/evolution-timeline";
 import { DocumentChecklist } from "@/components/documents/document-checklist";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { listEntityActivity } from "@/features/activity/queries";
+import { listEncounters, mySpecialty, residentEncounterSpecialties } from "@/features/care/queries";
 import { listResidentDocuments } from "@/features/documents/queries";
 import {
   ageOn,
@@ -42,11 +44,17 @@ export const metadata: Metadata = { title: "Ficha del paciente" };
 
 const TABS = [
   { key: "resumen", label: "Resumen" },
+  // Evoluciones de los profesionales (docs/decisions/0026).
+  { key: "evoluciones", label: "Evoluciones", permission: "care.read" },
   { key: "contactos", label: "Contactos" },
   { key: "legajo", label: "Legajo" },
   { key: "actividad", label: "Actividad", permission: "audit.read_resident" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
+
+/** Evoluciones que se muestran de entrada; "Ver más" trae hasta 200. */
+const EVOLUTIONS_PAGE = 20;
+const EVOLUTIONS_MAX = 200;
 
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -138,6 +146,8 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
   const tab: TabKey = tabs.some((item) => item.key === query.tab)
     ? (query.tab as TabKey)
     : "resumen";
+  const specialtyFilter = z.uuid().safeParse(query.especialidad);
+  const evolutionsLimit = query.mas ? EVOLUTIONS_MAX : EVOLUTIONS_PAGE;
 
   const data = await inTenant(context, async (tx) => {
     const resident = await getResident(tx, id);
@@ -155,10 +165,33 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
       activity: tab === "actividad" ? await listEntityActivity(tx, { type: "resident", id }) : [],
       documentTypes: tab === "legajo" ? await listDocumentTypes(tx) : [],
       documents: tab === "legajo" ? await listResidentDocuments(tx, id) : new Map(),
+      evolutions:
+        tab === "evoluciones"
+          ? await listEncounters(tx, {
+              siteId: resident.siteId,
+              residentId: id,
+              specialtyId: specialtyFilter.success ? specialtyFilter.data : undefined,
+              limit: evolutionsLimit,
+            })
+          : [],
+      evolutionSpecialties: tab === "evoluciones" ? await residentEncounterSpecialties(tx, id) : [],
+      mySpecialty:
+        tab === "evoluciones" && permissions.has("care.record")
+          ? await mySpecialty(tx, context.user.id)
+          : null,
     };
   });
   if (!data) notFound();
-  const { resident, allergies, contacts, activity, documentTypes, documents } = data;
+  const {
+    resident,
+    allergies,
+    contacts,
+    activity,
+    documentTypes,
+    documents,
+    evolutions,
+    evolutionSpecialties,
+  } = data;
   const name = fullName(resident);
   const age = ageOn(resident.birthDate, today);
   const canUpdate = permissions.has("residents.update");
@@ -376,6 +409,80 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
             </div>
           </Card>
         </div>
+      ) : null}
+
+      {tab === "evoluciones" ? (
+        <Card>
+          <CardHeader
+            title="Evoluciones"
+            description="De todas las especialidades, de la más nueva a la más vieja."
+            action={
+              data.mySpecialty && ["active", "hospitalized"].includes(resident.status) ? (
+                <Link
+                  href={`/evoluciones/${id}` as Route}
+                  className={buttonClassName({ size: "md" })}
+                >
+                  <NotebookPen aria-hidden="true" className="size-4" />
+                  Evolucionar
+                </Link>
+              ) : undefined
+            }
+          />
+          {evolutionSpecialties.length > 1 ? (
+            <nav
+              aria-label="Filtrar por especialidad"
+              className="flex gap-2 overflow-x-auto border-b px-5 py-3"
+            >
+              {[{ id: "", name: "Todas" }, ...evolutionSpecialties].map((item) => {
+                const current = specialtyFilter.success
+                  ? specialtyFilter.data === item.id
+                  : item.id === "";
+                return (
+                  <Link
+                    key={item.id || "todas"}
+                    href={
+                      (item.id
+                        ? `/pacientes/${id}?tab=evoluciones&especialidad=${item.id}`
+                        : `/pacientes/${id}?tab=evoluciones`) as Route
+                    }
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "flex h-9 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium",
+                      current
+                        ? "border-primary-ink bg-secondary text-secondary-foreground"
+                        : "bg-card text-muted-foreground",
+                    )}
+                  >
+                    {item.name}
+                  </Link>
+                );
+              })}
+            </nav>
+          ) : null}
+          <EvolutionTimeline
+            encounters={evolutions}
+            timeZone={site.timezone}
+            emptyText={
+              specialtyFilter.success
+                ? "No hay evoluciones de esta especialidad."
+                : "Cuando un profesional lo evolucione, va a aparecer acá."
+            }
+          />
+          {evolutions.length === evolutionsLimit && evolutionsLimit < EVOLUTIONS_MAX ? (
+            <div className="border-t px-5 py-3">
+              <Link
+                href={
+                  `/pacientes/${id}?tab=evoluciones${
+                    specialtyFilter.success ? `&especialidad=${specialtyFilter.data}` : ""
+                  }&mas=1` as Route
+                }
+                className="text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
+              >
+                Ver más
+              </Link>
+            </div>
+          ) : null}
+        </Card>
       ) : null}
 
       {tab === "contactos" ? (

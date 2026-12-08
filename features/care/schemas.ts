@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   CARE_SHORT_TEXT_MAX_LENGTH,
   CARE_TEXT_MAX_LENGTH,
+  ENCOUNTER_TEXT_MAX_LENGTH,
   SPECIALTY_NAME_MAX_LENGTH,
 } from "@/db/schema/care";
 
@@ -114,11 +115,27 @@ export const encounterSchema = z.object({
   occurredTime: requiredTime("Elegí la hora."),
   location: z.enum(["in_house", "external"], "Elegí dónde fue."),
   reason: requiredText("Escribí el motivo.", CARE_SHORT_TEXT_MAX_LENGTH),
-  notes: optionalText(CARE_TEXT_MAX_LENGTH),
-  instructions: optionalText(CARE_TEXT_MAX_LENGTH),
+  notes: optionalText(ENCOUNTER_TEXT_MAX_LENGTH),
+  instructions: optionalText(ENCOUNTER_TEXT_MAX_LENGTH),
   nextControlOn: optionalDate("Revisá la fecha del próximo control."),
 });
 export type EncounterInput = z.infer<typeof encounterSchema>;
+
+/**
+ * Evolución de un profesional (docs/decisions/0026): una atención en la
+ * residencia, con la especialidad de su cuenta. El texto es obligatorio.
+ */
+export const evolutionSchema = z.object({
+  notes: requiredText("Escribí la evolución.", ENCOUNTER_TEXT_MAX_LENGTH),
+  instructions: optionalText(ENCOUNTER_TEXT_MAX_LENGTH),
+  nextControlOn: optionalDate("Revisá la fecha del próximo control."),
+  occurredDate: requiredDate("Elegí la fecha."),
+  occurredTime: requiredTime("Elegí la hora."),
+});
+export type EvolutionInput = z.infer<typeof evolutionSchema>;
+
+/** El motivo con el que queda una evolución entre las atenciones. */
+export const EVOLUTION_REASON = "Evolución";
 
 export const voidEncounterSchema = z.object({
   voidReason: requiredText("Escribí por qué se anula.", CARE_SHORT_TEXT_MAX_LENGTH),

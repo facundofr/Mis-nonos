@@ -4,6 +4,7 @@ import { check, foreignKey, index, pgTable, text, timestamp, uuid } from "drizzl
 import { citext, createdAt, primaryId, tenantPolicies, updatedAt } from "./_shared";
 import { roles } from "./access";
 import { users } from "./auth";
+import { specialties } from "./care";
 import { organizations, sites } from "./tenancy";
 
 /**
@@ -30,6 +31,8 @@ export const invitations = pgTable(
       .references(() => roles.id, { onDelete: "restrict" }),
     phone: text("phone"),
     profession: text("profession"),
+    // Para el rol Profesional (docs/decisions/0026); pasa a la membresía al aceptar.
+    specialtyId: uuid("specialty_id"),
     licenseNumber: text("license_number"),
     tokenHash: text("token_hash").notNull().unique("invitations_token_hash_unique"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -50,6 +53,11 @@ export const invitations = pgTable(
       name: "invitations_site_organization_fk",
       columns: [t.siteId, t.organizationId],
       foreignColumns: [sites.id, sites.organizationId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "invitations_specialty_organization_fk",
+      columns: [t.specialtyId, t.organizationId],
+      foreignColumns: [specialties.id, specialties.organizationId],
     }).onDelete("restrict"),
     check("invitations_token_hash_check", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
     check("invitations_final_state_check", sql`${t.acceptedAt} is null or ${t.revokedAt} is null`),

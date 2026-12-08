@@ -8,6 +8,7 @@ import {
   isValidTimeZone,
   offsetMinutes,
   parseTimeOfDay,
+  startOfLocalWeek,
   toLocal,
 } from "@/lib/time/zoned";
 
@@ -116,5 +117,38 @@ describe("Turno actual (F.4)", () => {
     const night = shiftOccurrenceOn(SHIFTS[2]!, "2026-12-31", AR);
     expect(night.endsAt.toISOString()).toBe("2027-01-01T09:00:00.000Z");
     expect(shiftLabel(SHIFTS[0]!)).toBe("Mañana · 06–14 h");
+  });
+});
+
+describe("Semana de la ronda de evoluciones", () => {
+  it("empieza el lunes 00:00 en la hora de la sede", () => {
+    // Miércoles 09/12/2026 15:00 en Argentina.
+    expect(startOfLocalWeek(new Date("2026-12-09T18:00:00Z"), AR)).toEqual({
+      at: new Date("2026-12-07T03:00:00Z"),
+      date: "2026-12-07",
+    });
+  });
+
+  it("el domingo 23:59 todavía es la semana anterior", () => {
+    // Domingo 13/12 23:59 en Argentina = lunes 14/12 02:59 UTC.
+    expect(startOfLocalWeek(new Date("2026-12-14T02:59:00Z"), AR).date).toBe("2026-12-07");
+  });
+
+  it("el lunes 00:00 ya es la semana nueva", () => {
+    const start = startOfLocalWeek(new Date("2026-12-14T03:00:00Z"), AR);
+    expect(start.date).toBe("2026-12-14");
+    expect(start.at.toISOString()).toBe("2026-12-14T03:00:00.000Z");
+  });
+
+  it("cruza meses y años", () => {
+    // Viernes 01/01/2027: la semana empezó el lunes 28/12/2026.
+    expect(startOfLocalWeek(new Date("2027-01-01T15:00:00Z"), AR).date).toBe("2026-12-28");
+  });
+
+  it("respeta el cambio de horario de la zona", () => {
+    // Madrid pasa a horario de verano el domingo 29/03/2026; el lunes 30 es UTC+2.
+    expect(startOfLocalWeek(new Date("2026-04-01T10:00:00Z"), MADRID).at.toISOString()).toBe(
+      "2026-03-29T22:00:00.000Z",
+    );
   });
 });

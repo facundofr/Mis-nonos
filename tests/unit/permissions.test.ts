@@ -85,6 +85,16 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     expect(profesional).toHaveLength(11);
   });
 
+  it("evoluciones: Profesional lee y escribe; anula todo solo quien gestiona (0026)", () => {
+    const profesional = permissionsOfRole("profesional");
+    expect(profesional).toEqual(expect.arrayContaining(["care.read", "care.record"]));
+    // Sin care.manage: solo anula las suyas (lo verifica el servicio).
+    expect(profesional).not.toContain("care.manage");
+    expect(permissionsOfRole("admin")).toContain("care.manage");
+    // Asistente no lee evoluciones.
+    expect(permissionsOfRole("asistente")).not.toContain("care.read");
+  });
+
   it("Asistente solo ve a los pacientes y ficha", () => {
     expect(permissionsOfRole("asistente")).toEqual(
       [

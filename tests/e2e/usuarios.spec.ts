@@ -77,9 +77,12 @@ test("Administración agrega un usuario con email; le llega la contraseña provi
   await page.getByLabel("Nombre y apellido").fill("Elena Ruiz");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("radio", { name: /^Profesional/ }).check();
-  // Profesional lleva la profesión escrita a mano (docs/decisions/0021).
+  // Profesional lleva la profesión escrita a mano (docs/decisions/0021) y la
+  // especialidad en la que evoluciona (docs/decisions/0026).
   await page.getByRole("button", { name: "Crear usuario y mandar contraseña" }).click();
   await expect(page.getByText("Escribí la profesión, por ejemplo Kinesiólogo.")).toBeVisible();
+  await expect(page.getByText("Elegí la especialidad: ahí quedan sus evoluciones.")).toBeVisible();
+  await page.getByLabel(/^Especialidad/).selectOption({ label: "Kinesiología" });
   await page.getByLabel("Profesión").fill("Kinesióloga");
   await page.getByRole("button", { name: "Crear usuario y mandar contraseña" }).click();
   await expect(
@@ -185,16 +188,21 @@ test("el Master no se elige ni se modifica desde la app", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Desactivar/ })).toHaveCount(0);
 });
 
-test("la profesión y la matrícula aparecen solo con Profesional", async ({ page }) => {
+test("la especialidad, la profesión y la matrícula aparecen solo con Profesional", async ({
+  page,
+}) => {
   const organization = await createTestOrganization();
   await onboardAdmin(page, organization);
   await page.goto("/usuarios/nuevo");
+  await expect(page.getByLabel(/^Especialidad/)).toHaveCount(0);
   await expect(page.getByLabel("Profesión")).toHaveCount(0);
   await expect(page.getByLabel("Matrícula")).toHaveCount(0);
   await page.getByRole("radio", { name: /^Profesional/ }).check();
+  await expect(page.getByLabel(/^Especialidad/)).toBeVisible();
   await expect(page.getByLabel("Profesión")).toBeVisible();
   await expect(page.getByLabel("Matrícula")).toBeVisible();
   await page.getByRole("radio", { name: /^Administración/ }).check();
+  await expect(page.getByLabel(/^Especialidad/)).toHaveCount(0);
   await expect(page.getByLabel("Profesión")).toHaveCount(0);
 });
 

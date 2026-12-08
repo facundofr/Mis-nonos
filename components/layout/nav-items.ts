@@ -15,6 +15,7 @@ export type NavIcon =
   | "requests"
   | "residents"
   | "handover"
+  | "evolutions"
   | "attendance"
   | "specialties"
   | "professionals"
@@ -68,6 +69,17 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: "residents",
     section: "diario",
     anyOf: ["residents.read"],
+    mobile: "tab",
+  },
+  // Evoluciones de los profesionales (docs/decisions/0026): la ronda de la
+  // semana; para Administración, el resumen por especialidad.
+  {
+    key: "evoluciones",
+    label: "Evoluciones",
+    href: "/evoluciones",
+    icon: "evolutions",
+    section: "diario",
+    anyOf: ["care.record"],
     mobile: "tab",
   },
   {

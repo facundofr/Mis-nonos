@@ -27,6 +27,9 @@ export interface MemberRow {
   phone: string | null;
   profession: string | null;
   licenseNumber: string | null;
+  /** Especialidad en la que evoluciona (solo Profesional, docs/decisions/0026). */
+  specialtyId: string | null;
+  specialtyName: string | null;
   usualShiftId: string | null;
   usualShiftName: string | null;
   twoFactorEnabled: boolean;
@@ -45,6 +48,8 @@ const memberColumns = {
   phone: schema.organizationMemberships.phone,
   profession: schema.organizationMemberships.profession,
   licenseNumber: schema.organizationMemberships.licenseNumber,
+  specialtyId: schema.organizationMemberships.specialtyId,
+  specialtyName: schema.specialties.name,
   usualShiftId: schema.organizationMemberships.usualShiftId,
   usualShiftName: schema.shifts.name,
   twoFactorEnabled: schema.users.twoFactorEnabled,
@@ -74,6 +79,10 @@ function membersQuery(tx: Transaction, filter?: SQL) {
     .innerJoin(schema.users, eq(schema.users.id, schema.organizationMemberships.userId))
     .innerJoin(schema.roles, eq(schema.roles.id, schema.organizationMemberships.roleId))
     .leftJoin(schema.shifts, eq(schema.shifts.id, schema.organizationMemberships.usualShiftId))
+    .leftJoin(
+      schema.specialties,
+      eq(schema.specialties.id, schema.organizationMemberships.specialtyId),
+    )
     .where(filter ? and(inCurrentOrganization, filter) : inCurrentOrganization);
 }
 
