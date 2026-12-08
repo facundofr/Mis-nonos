@@ -4,6 +4,7 @@ import {
   CARE_SHORT_TEXT_MAX_LENGTH,
   CARE_TEXT_MAX_LENGTH,
   ENCOUNTER_TEXT_MAX_LENGTH,
+  EVOLUTION_SNIPPET_MAX_LENGTH,
   SPECIALTY_NAME_MAX_LENGTH,
 } from "@/db/schema/care";
 
@@ -133,6 +134,16 @@ export const evolutionSchema = z.object({
   occurredTime: requiredTime("Elegí la hora."),
 });
 export type EvolutionInput = z.infer<typeof evolutionSchema>;
+
+/**
+ * Frase frecuente de una especialidad (D14 del roadmap). Al agregarla se
+ * elige la especialidad; al editarla, solo el texto y si está activa.
+ */
+export const snippetSchema = z.object({
+  text: requiredText("Escribí la frase.", EVOLUTION_SNIPPET_MAX_LENGTH),
+  active: checkbox,
+});
+export type SnippetInput = z.infer<typeof snippetSchema>;
 
 /** El motivo con el que queda una evolución entre las atenciones. */
 export const EVOLUTION_REASON = "Evolución";

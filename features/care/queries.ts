@@ -105,6 +105,51 @@ export async function getSpecialty(tx: Transaction, specialtyId: string) {
   return row ?? null;
 }
 
+// Frases frecuentes (D14 del roadmap) -------------------------------------
+
+export interface SnippetRow {
+  id: string;
+  specialtyId: string;
+  text: string;
+  active: boolean;
+}
+
+/** Las frases de una especialidad, en su orden (para Configuración: también las inactivas). */
+export async function listSnippets(
+  tx: Transaction,
+  options: { specialtyId: string; activeOnly?: boolean },
+): Promise<SnippetRow[]> {
+  return tx
+    .select({
+      id: schema.evolutionSnippets.id,
+      specialtyId: schema.evolutionSnippets.specialtyId,
+      text: schema.evolutionSnippets.text,
+      active: schema.evolutionSnippets.active,
+    })
+    .from(schema.evolutionSnippets)
+    .where(
+      and(
+        eq(schema.evolutionSnippets.specialtyId, options.specialtyId),
+        options.activeOnly ? eq(schema.evolutionSnippets.active, true) : undefined,
+      ),
+    )
+    .orderBy(asc(schema.evolutionSnippets.position), asc(schema.evolutionSnippets.createdAt));
+}
+
+/** Cuántas frases activas tiene cada especialidad (el resumen de Configuración). */
+export async function countActiveSnippets(
+  tx: Transaction,
+): Promise<{ snippets: number; specialties: number }> {
+  const [row] = await tx
+    .select({
+      snippets: count(),
+      specialties: sql<number>`count(distinct ${schema.evolutionSnippets.specialtyId})::int`,
+    })
+    .from(schema.evolutionSnippets)
+    .where(eq(schema.evolutionSnippets.active, true));
+  return { snippets: row?.snippets ?? 0, specialties: row?.specialties ?? 0 };
+}
+
 export interface ProfessionalRow {
   id: string;
   name: string;

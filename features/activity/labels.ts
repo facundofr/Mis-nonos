@@ -65,6 +65,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "care.specialty_updated": "Editó una especialidad",
   "care.professional_created": "Agregó un profesional",
   "care.professional_updated": "Editó un profesional",
+  "care.snippet_created": "Agregó una frase frecuente",
+  "care.snippet_updated": "Editó una frase frecuente",
+  "care.snippet_reordered": "Cambió el orden de las frases frecuentes",
   "care.encounter_recorded": "Registró una atención",
   "care.encounter_voided": "Anuló una atención",
   "emergency.recorded": "Registró una emergencia",
@@ -133,6 +136,8 @@ const FIELD_LABELS: Record<string, string> = {
   phone: "Teléfono",
   username: "Usuario",
   usualShiftId: "Turno habitual",
+  specialtyId: "Especialidad",
+  text: "Frase",
 };
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {

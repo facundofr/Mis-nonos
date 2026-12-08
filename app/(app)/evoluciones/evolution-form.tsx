@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { Field, Textarea } from "@/components/ui/field";
 import { FormMessage, SubmitButton } from "@/components/ui/form-status";
 import { RequestIdField } from "@/components/ui/request-id-field";
 import { Input } from "@/components/ui/input";
+import { appendSnippet } from "@/features/care/snippets";
 import type { FormState } from "@/lib/forms";
 
 import { recordEvolutionAction } from "./actions";
@@ -31,15 +32,19 @@ export function ClearDraft({ residentId }: { residentId: string }) {
 /**
  * Evolución de un paciente (docs/decisions/0026): el texto, las
  * indicaciones y el próximo control. La fecha y la hora son las de cuando se
- * abrió la pantalla (el comienzo de la visita), salvo que se cambien.
+ * abrió la pantalla (el comienzo de la visita), salvo que se cambien. Sobre
+ * el texto, las frases frecuentes de la especialidad (D14): un toque las
+ * suma al final, sin enviar nada.
  */
 export function EvolutionForm({
   residentId,
   specialtyName,
+  snippets = [],
   defaults,
 }: {
   residentId: string;
   specialtyName: string;
+  snippets?: { id: string; text: string }[];
   defaults: { date: string; time: string };
 }) {
   const [state, action] = useActionState<FormState, FormData>(
@@ -49,6 +54,22 @@ export function EvolutionForm({
   const values = state?.values;
   const errors = state?.fieldErrors;
   const notes = useRef<HTMLTextAreaElement>(null);
+  const [snippetStatus, setSnippetStatus] = useState<{ text: string; full: boolean } | null>(null);
+
+  // No enfoca el texto: en el teléfono abriría el teclado entre frase y frase.
+  function addSnippet(snippet: string) {
+    const field = notes.current;
+    if (!field) return;
+    const next = appendSnippet(field.value, snippet);
+    if (next.length > TEXT_MAX_LENGTH) {
+      setSnippetStatus({ text: "No entra: el texto llegó al máximo.", full: true });
+      return;
+    }
+    field.value = next;
+    field.scrollTop = field.scrollHeight;
+    sessionStorage.setItem(draftKey(residentId), next);
+    setSnippetStatus({ text: `Se agregó: ${snippet}`, full: false });
+  }
 
   useEffect(() => {
     const field = notes.current;
@@ -73,17 +94,45 @@ export function EvolutionForm({
         error={errors?.notes}
       >
         {(control) => (
-          <Textarea
-            {...control}
-            ref={notes}
-            name="notes"
-            rows={9}
-            maxLength={TEXT_MAX_LENGTH}
-            defaultValue={values?.notes ?? ""}
-            onInput={(event) =>
-              sessionStorage.setItem(draftKey(residentId), event.currentTarget.value)
-            }
-          />
+          <>
+            {snippets.length > 0 ? (
+              <div role="group" aria-labelledby="frases-titulo" className="flex flex-col gap-1.5">
+                <p id="frases-titulo" className="text-[13px] text-muted-foreground">
+                  Frases frecuentes: tocá una para sumarla al final.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {snippets.map((snippet) => (
+                    <button
+                      key={snippet.id}
+                      type="button"
+                      onClick={() => addSnippet(snippet.text)}
+                      className="min-h-9 max-w-full rounded-full border bg-card px-3 py-1.5 text-left text-sm leading-snug hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+                    >
+                      <span className="sr-only">Agregar: </span>
+                      {snippet.text}
+                    </button>
+                  ))}
+                </div>
+                <p
+                  aria-live="polite"
+                  className={snippetStatus?.full ? "text-[13px] text-destructive" : "sr-only"}
+                >
+                  {snippetStatus?.text}
+                </p>
+              </div>
+            ) : null}
+            <Textarea
+              {...control}
+              ref={notes}
+              name="notes"
+              rows={9}
+              maxLength={TEXT_MAX_LENGTH}
+              defaultValue={values?.notes ?? ""}
+              onInput={(event) =>
+                sessionStorage.setItem(draftKey(residentId), event.currentTarget.value)
+              }
+            />
+          </>
         )}
       </Field>
       <Field

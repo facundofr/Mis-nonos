@@ -91,6 +91,46 @@ export const specialties = pgTable(
   ],
 );
 
+/** Frases frecuentes de una evolución: cortas, para sumar al texto con un toque. */
+export const EVOLUTION_SNIPPET_MAX_LENGTH = 200;
+
+/**
+ * Frases frecuentes por especialidad (D14 del roadmap): las arma
+ * Administración en Configuración y aparecen como botones sobre el texto de
+ * la evolución. No son datos de un paciente. No se borran: se desactivan.
+ */
+export const evolutionSnippets = pgTable(
+  "evolution_snippets",
+  {
+    id: primaryId(),
+    organizationId: organizationId(),
+    specialtyId: uuid("specialty_id").notNull(),
+    text: text("text").notNull(),
+    position: integer("position").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("evolution_snippets_specialty_idx").on(t.specialtyId, t.position),
+    unique("evolution_snippets_specialty_text_unique").on(t.organizationId, t.specialtyId, t.text),
+    foreignKey({
+      name: "evolution_snippets_specialty_organization_fk",
+      columns: [t.specialtyId, t.organizationId],
+      foreignColumns: [specialties.id, specialties.organizationId],
+    }).onDelete("restrict"),
+    check(
+      "evolution_snippets_text_check",
+      sql`length(trim(${t.text})) between 1 and ${sql.raw(String(EVOLUTION_SNIPPET_MAX_LENGTH))}`,
+    ),
+    // Las leen quienes evolucionan; las arma quien gestiona el cuidado.
+    ...carePolicies("evolution_snippets", "care.read", "care.manage"),
+  ],
+);
+
 /**
  * Profesionales (8.6, 5.10): internos o externos, sin usuario. El personal
  * carga lo que informan.

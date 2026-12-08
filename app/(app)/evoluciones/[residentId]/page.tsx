@@ -8,7 +8,7 @@ import { sinceText } from "@/components/care/evolution-round";
 import { Avatar } from "@/components/ui/avatar";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
-import { lastEncounterOf, mySpecialty } from "@/features/care/queries";
+import { lastEncounterOf, listSnippets, mySpecialty } from "@/features/care/queries";
 import { fullName } from "@/features/residents/format";
 import { getResident, listAllergies } from "@/features/residents/queries";
 import { inTenant } from "@/lib/actions";
@@ -44,6 +44,8 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
       resident,
       allergies: await listAllergies(tx, residentId),
       last: await lastEncounterOf(tx, { residentId, specialtyId: specialty.id }),
+      // Las frases frecuentes activas de su especialidad (D14).
+      snippets: await listSnippets(tx, { specialtyId: specialty.id, activeOnly: true }),
     };
   });
   // Sin especialidad, la ronda explica qué falta.
@@ -54,6 +56,7 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
   }
   const allergies = data.allergies ?? [];
   const last = data.last ?? null;
+  const snippets = (data.snippets ?? []).map(({ id, text }) => ({ id, text }));
   const name = fullName(resident);
   const inactive = !["active", "hospitalized"].includes(resident.status);
   const now = new Date();
@@ -162,6 +165,7 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
         <EvolutionForm
           residentId={residentId}
           specialtyName={specialty.name}
+          snippets={snippets}
           defaults={{
             date: localDateKey(local),
             time: `${pad(local.hour)}:${pad(local.minute)}`,

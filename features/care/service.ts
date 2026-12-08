@@ -1,4 +1,4 @@
-import { and, eq, isNull, max, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import { diffChanges, recordAudit } from "@/lib/audit";
@@ -14,6 +14,7 @@ import {
   type EncounterInput,
   type EvolutionInput,
   type ProfessionalInput,
+  type SnippetInput,
   type SpecialtyInput,
   type VoidEncounterInput,
 } from "./schemas";
@@ -221,6 +222,136 @@ export async function updateProfessional(
     entityType: "professional",
     entityId: professionalId,
     changes,
+  });
+}
+
+// Frases frecuentes (D14 del roadmap) ---------------------------------------
+
+async function assertUniqueSnippet(
+  tx: Transaction,
+  specialtyId: string,
+  text: string,
+  exceptId: string | null,
+) {
+  const [duplicate] = await tx
+    .select({ id: schema.evolutionSnippets.id })
+    .from(schema.evolutionSnippets)
+    .where(
+      and(
+        eq(schema.evolutionSnippets.specialtyId, specialtyId),
+        eq(schema.evolutionSnippets.text, text),
+      ),
+    );
+  if (duplicate && duplicate.id !== exceptId) {
+    throw new DomainError("Esa frase ya está en la especialidad.", "text");
+  }
+}
+
+/** Agrega una frase al final de la lista de la especialidad (activa). */
+export async function createSnippet(
+  tx: Transaction,
+  actor: TenantContext,
+  specialtyId: string,
+  input: Pick<SnippetInput, "text">,
+): Promise<string> {
+  await assertActiveSpecialty(tx, specialtyId);
+  await assertUniqueSnippet(tx, specialtyId, input.text, null);
+  const [last] = await tx
+    .select({ position: max(schema.evolutionSnippets.position) })
+    .from(schema.evolutionSnippets)
+    .where(eq(schema.evolutionSnippets.specialtyId, specialtyId));
+  const [row] = await tx
+    .insert(schema.evolutionSnippets)
+    .values({
+      organizationId: actor.organizationId,
+      specialtyId,
+      text: input.text,
+      position: (last?.position ?? 0) + 1,
+      createdBy: actor.userId,
+    })
+    .returning({ id: schema.evolutionSnippets.id });
+  // Una frase es un modelo de texto, no un dato de un paciente: va en el registro.
+  await recordAudit(tx, actor, {
+    action: "care.snippet_created",
+    entityType: "evolution_snippet",
+    entityId: row!.id,
+    changes: diffChanges(null, { text: input.text }),
+    metadata: { specialtyId },
+  });
+  return row!.id;
+}
+
+/** Cambia el texto o la desactiva (o la vuelve a activar). */
+export async function updateSnippet(
+  tx: Transaction,
+  actor: TenantContext,
+  snippetId: string,
+  input: SnippetInput,
+): Promise<void> {
+  const [current] = await tx
+    .select()
+    .from(schema.evolutionSnippets)
+    .where(eq(schema.evolutionSnippets.id, snippetId));
+  if (!current) throw new DomainError("Esa frase no existe.");
+  await assertUniqueSnippet(tx, current.specialtyId, input.text, snippetId);
+  const changes = diffChanges(
+    { text: current.text, active: current.active },
+    { text: input.text, active: input.active },
+  );
+  if (!changes) throw new DomainError("No hay cambios para guardar.");
+  // Sin care.manage, la política de la base no deja tocar la fila.
+  const updated = await tx
+    .update(schema.evolutionSnippets)
+    .set({ text: input.text, active: input.active })
+    .where(eq(schema.evolutionSnippets.id, snippetId))
+    .returning({ id: schema.evolutionSnippets.id });
+  if (updated.length === 0) throw new DomainError("Esa frase no existe.");
+  await recordAudit(tx, actor, {
+    action: "care.snippet_updated",
+    entityType: "evolution_snippet",
+    entityId: snippetId,
+    changes,
+    metadata: { specialtyId: current.specialtyId },
+  });
+}
+
+/** Sube o baja una frase dentro de su especialidad. */
+export async function moveSnippet(
+  tx: Transaction,
+  actor: TenantContext,
+  snippetId: string,
+  direction: "up" | "down",
+): Promise<void> {
+  const table = schema.evolutionSnippets;
+  const [current] = await tx
+    .select({ specialtyId: table.specialtyId })
+    .from(table)
+    .where(eq(table.id, snippetId));
+  if (!current) throw new DomainError("Esa frase no existe.");
+  const items = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(eq(table.specialtyId, current.specialtyId))
+    .orderBy(asc(table.position), asc(table.createdAt));
+  const index = items.findIndex((item) => item.id === snippetId);
+  const swapWith = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || swapWith < 0 || swapWith >= items.length) return;
+  const reordered = items.slice();
+  [reordered[index], reordered[swapWith]] = [reordered[swapWith]!, reordered[index]!];
+  for (const [position, item] of reordered.entries()) {
+    await tx
+      .update(table)
+      .set({ position: position + 1 })
+      .where(eq(table.id, item.id));
+  }
+  await recordAudit(tx, actor, {
+    action: "care.snippet_reordered",
+    entityType: "evolution_snippet",
+    entityId: snippetId,
+    metadata: {
+      specialtyId: current.specialtyId,
+      direccion: direction === "up" ? "arriba" : "abajo",
+    },
   });
 }
 

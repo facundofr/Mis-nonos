@@ -5,9 +5,10 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { countActiveSnippets } from "@/features/care/queries";
 import { listDocumentTypes, listModules } from "@/features/settings/queries";
 import { inTenant } from "@/lib/actions";
-import { requirePermission } from "@/lib/auth/authorization";
+import { can, requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 import { formatTimeOfDay } from "@/lib/time/zoned";
 import { PageTip } from "../guia/page-tip";
@@ -24,10 +25,15 @@ const MODULES = [
 /** Configuración (diseño MovilConfig). Solo Administración (settings.manage). */
 export default async function SettingsPage() {
   const context = await requirePermission("settings.manage");
-  const { site, shifts } = await getSiteContext(context);
-  const { documents, modules } = await inTenant(context, async (tx) => ({
+  const [{ site, shifts }, canManageCare] = await Promise.all([
+    getSiteContext(context),
+    can(context, "care.manage"),
+  ]);
+  const { documents, modules, snippets } = await inTenant(context, async (tx) => ({
     documents: await listDocumentTypes(tx),
     modules: await listModules(tx),
+    // Frases frecuentes (D14): con el seguimiento del cuidado activo.
+    snippets: canManageCare ? await countActiveSnippets(tx) : null,
   }));
   const enabled = new Set(
     modules.filter((module) => module.enabled).map((module) => module.moduleKey),
@@ -71,6 +77,18 @@ export default async function SettingsPage() {
         documents.filter((doc) => doc.active && !doc.required).length
       } opcionales`,
     },
+    ...(snippets
+      ? [
+          {
+            href: "/configuracion/frases" as Route,
+            title: "Frases frecuentes",
+            summary:
+              snippets.snippets === 0
+                ? "Botones con frases para sumar al escribir una evolución"
+                : `${snippets.snippets} ${snippets.snippets === 1 ? "frase activa" : "frases activas"} en ${snippets.specialties} ${snippets.specialties === 1 ? "especialidad" : "especialidades"}`,
+          },
+        ]
+      : []),
     {
       href: "/configuracion/formulario-publico",
       title: "Formulario público",

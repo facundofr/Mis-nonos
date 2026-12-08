@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { encounterSchema, evolutionSchema } from "@/features/care/schemas";
+import { encounterSchema, evolutionSchema, snippetSchema } from "@/features/care/schemas";
+import { appendSnippet } from "@/features/care/snippets";
 
 const valid = {
   notes: "Camina con andador; se trabajó equilibrio.",
@@ -45,5 +46,29 @@ describe("Evolución de un profesional (0026)", () => {
     expect(evolutionSchema.safeParse({ ...valid, occurredDate: "07/12/2026" }).success).toBe(false);
     expect(evolutionSchema.safeParse({ ...valid, occurredTime: "25:00" }).success).toBe(false);
     expect(evolutionSchema.safeParse({ ...valid, nextControlOn: "mañana" }).success).toBe(false);
+  });
+});
+
+describe("Frases frecuentes (D14)", () => {
+  it("se suman al final, en un renglón aparte", () => {
+    expect(appendSnippet("", "Buena tolerancia.")).toBe("Buena tolerancia.");
+    expect(appendSnippet("   \n", "Buena tolerancia.")).toBe("Buena tolerancia.");
+    expect(appendSnippet("Lúcido y orientado.", "Buena tolerancia.")).toBe(
+      "Lúcido y orientado.\nBuena tolerancia.",
+    );
+    // Los espacios y saltos del final no se acumulan.
+    expect(appendSnippet("Lúcido y orientado.  \n\n", "Buena tolerancia.")).toBe(
+      "Lúcido y orientado.\nBuena tolerancia.",
+    );
+  });
+
+  it("una frase es obligatoria y corta", () => {
+    expect(snippetSchema.parse({ text: "  Sin cambios.  " })).toEqual({
+      text: "Sin cambios.",
+      active: false,
+    });
+    expect(snippetSchema.safeParse({ text: "   " }).success).toBe(false);
+    expect(snippetSchema.safeParse({ text: "a".repeat(200) }).success).toBe(true);
+    expect(snippetSchema.safeParse({ text: "a".repeat(201) }).success).toBe(false);
   });
 });
