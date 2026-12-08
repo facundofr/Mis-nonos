@@ -85,6 +85,18 @@ Antes de un cambio con migraciones, corré primero `~/bin/mis-nonos/prueba-resta
 
    El mecanismo ya está probado de punta a punta en staging con `staging.sh probar-copias`.
 
+## Imagen de la base
+
+`residencia360-postgres:18.6` tiene etiqueta fija y se construye en el VPS, así que el deploy no la toca. Para que tome los cambios de `infra/postgres/Dockerfile` (parches de Debian, versiones de WAL-G o restic), en un horario tranquilo y después de una copia:
+
+```bash
+cd ~/residencia360
+"${compose[@]}" build postgres
+"${compose[@]}" up -d postgres
+```
+
+`up -d postgres` recrea la base (y el servicio de copias, si está activo, con `up -d`): es un corte de segundos. Conviene hacerlo junto con la activación de las copias fuera del VPS, que también reinicia la base.
+
 ## nginx (requiere sudo)
 
 Los archivos están en `nginx/`. Hacen esto:

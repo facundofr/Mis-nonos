@@ -55,8 +55,13 @@ FROM postgres:18.6-bookworm
 ARG SUPERCRONIC_VERSION=v0.2.51
 ARG SUPERCRONIC_SHA256=cc232108374e8e2b537045f2d5eaa1229f619db314c3ba6a14d38b35dc0aa123
 
+# apt-get upgrade: parches de seguridad de Debian publicados después de la
+# imagen oficial (los marca Trivy). La etiqueta es fija, así que el deploy
+# no la reconstruye: el parche llega a producción la próxima vez que se
+# reconstruya y reinicie la base a propósito (infra/vps-compartido/README.md).
 RUN set -eux; \
     apt-get update; \
+    apt-get upgrade -y --no-install-recommends; \
     apt-get install -y --no-install-recommends ca-certificates curl libbrotli1 libsodium23; \
     cd /tmp; \
     curl -fsSL -o supercronic \
