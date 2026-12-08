@@ -39,7 +39,7 @@ RUN set -eux; \
     fetch /src/gosu https://github.com/tianon/gosu.git "$GOSU_COMMIT"; \
     fetch /src/restic https://github.com/restic/restic.git "$RESTIC_COMMIT"; \
     fetch /src/wal-g https://github.com/wal-g/wal-g.git "$WALG_COMMIT"; \
-    bump="github.com/go-jose/go-jose/v4@v4.1.6 golang.org/x/net@v0.60.0 google.golang.org/grpc@v1.83.2"; \
+    bump="github.com/go-jose/go-jose/v4@v4.1.6 golang.org/x/net@v0.62.0 google.golang.org/grpc@v1.83.2"; \
     cd /src/restic && go get $bump github.com/klauspost/compress@v1.18.7; \
     cd /src/wal-g && go get $bump; \
     export GOFLAGS="$GOFLAGS -buildvcs=false"; \

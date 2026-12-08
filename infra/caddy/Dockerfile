@@ -9,7 +9,7 @@ FROM caddy:2.11.7-builder AS builder
 RUN xcaddy build v2.11.7 \
     --with github.com/mholt/caddy-ratelimit@5625512f24f6f59d6f64fb3aafe5eecff0b286db \
     --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.6 \
-    --replace golang.org/x/net=golang.org/x/net@v0.60.0
+    --replace golang.org/x/net=golang.org/x/net@v0.62.0
 
 FROM caddy:2.11.7-alpine
 # Parches de seguridad de los paquetes de Alpine (brotli, curl) publicados
