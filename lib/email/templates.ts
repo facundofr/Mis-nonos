@@ -151,3 +151,78 @@ export function admissionRequestReceivedEmail(input: {
   );
   return { to: input.to, subject, text, html };
 }
+
+/**
+ * Recordatorio del jueves a un Profesional (D13 del roadmap): cuántas
+ * evoluciones le faltan esta semana y el enlace a la ronda. Sin nombres de
+ * pacientes ni datos clínicos.
+ */
+export function roundReminderEmail(input: {
+  to: string;
+  name: string;
+  specialtyName: string;
+  pending: number;
+  total: number;
+  url: string;
+}): EmailMessage {
+  const missing =
+    input.pending === 1 ? "te falta 1 evolución" : `te faltan ${input.pending} evoluciones`;
+  const subject = `Esta semana ${missing} de ${input.specialtyName}`;
+  const progress = `Llevás ${input.total - input.pending} de ${input.total} pacientes. La semana cierra el domingo.`;
+  const text = [
+    `Hola, ${input.name}:`,
+    "",
+    `Esta semana ${missing} de ${input.specialtyName}. ${progress}`,
+    "",
+    `Abrí la ronda: ${input.url}`,
+  ].join("\n");
+  const html = layout(
+    `<p>Hola, ${escapeHtml(input.name)}:</p>
+     <p>Esta semana ${escapeHtml(missing)} de ${escapeHtml(input.specialtyName)}. ${escapeHtml(progress)}</p>
+     ${button(input.url, "Abrir la ronda")}`,
+    input.url,
+  );
+  return { to: input.to, subject, text, html };
+}
+
+/**
+ * Resumen del lunes a Master y Administración (D13 del roadmap): cuántos
+ * pacientes quedaron sin evolución por especialidad la semana anterior. Solo
+ * cantidades.
+ */
+export function weekSummaryEmail(input: {
+  to: string;
+  name: string;
+  siteName: string;
+  weekLabel: string;
+  residents: number;
+  rows: { specialtyName: string; missing: number }[];
+  url: string;
+}): EmailMessage {
+  const subject = `Evoluciones de la ${input.weekLabel} · ${input.siteName}`;
+  const line = (row: { specialtyName: string; missing: number }) =>
+    `${row.specialtyName}: ${
+      row.missing === 0
+        ? "todos con evolución"
+        : `${row.missing} ${row.missing === 1 ? "paciente" : "pacientes"} sin evolución`
+    }`;
+  const intro = `Así quedó la ${input.weekLabel}, de ${input.residents} ${
+    input.residents === 1 ? "paciente" : "pacientes"
+  } en la residencia:`;
+  const text = [
+    `Hola, ${input.name}:`,
+    "",
+    intro,
+    ...input.rows.map((row) => `- ${line(row)}`),
+    "",
+    `Abrí Evoluciones: ${input.url}`,
+  ].join("\n");
+  const html = layout(
+    `<p>Hola, ${escapeHtml(input.name)}:</p>
+     <p>${escapeHtml(intro)}</p>
+     <ul>${input.rows.map((row) => `<li>${escapeHtml(line(row))}</li>`).join("")}</ul>
+     ${button(input.url, "Abrir Evoluciones")}`,
+    input.url,
+  );
+  return { to: input.to, subject, text, html };
+}

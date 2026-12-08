@@ -68,6 +68,22 @@ export const QUEUES = {
     retryDelayMax: 3600,
     expireInSeconds: 300,
   },
+  /** D13: jueves 10:00, aviso y email a cada Profesional al que le faltan evoluciones. */
+  careRoundReminder: {
+    name: "notify.care-round-reminder",
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: 3600,
+    expireInSeconds: 600,
+  },
+  /** D13: lunes 9:00, resumen de la semana anterior a Master y Administración. */
+  careWeekSummary: {
+    name: "notify.care-week-summary",
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: 3600,
+    expireInSeconds: 600,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 /**

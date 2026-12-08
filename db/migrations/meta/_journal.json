@@ -344,6 +344,20 @@
       "when": 1796744742616,
       "tag": "0048_permiso_exportar_evoluciones",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796764544296,
+      "tag": "0049_recordatorios_semanales",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796764558411,
+      "tag": "0050_recordatorios_semanales_permisos",
+      "breakpoints": true
     }
   ]
 }

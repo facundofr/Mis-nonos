@@ -506,12 +506,17 @@ export interface SpecialtyWeekRow {
 /**
  * Evoluciones de la semana por especialidad, para Administración: las
  * especialidades con profesionales con cuenta o con atenciones esta semana.
+ * Con `weekEnd`, una semana cerrada (el resumen del lunes, D13): cuenta solo
+ * las atenciones de antes de ese instante.
  */
 export async function weekSummaryBySpecialty(
   tx: Transaction,
-  options: { siteId: string; weekStart: Date },
+  options: { siteId: string; weekStart: Date; weekEnd?: Date },
 ): Promise<{ residents: number; rows: SpecialtyWeekRow[] }> {
   const weekStart = options.weekStart.toISOString();
+  const beforeEnd = options.weekEnd
+    ? sql`and e.occurred_at < ${options.weekEnd.toISOString()}::timestamptz`
+    : sql``;
   const [inHouse] = await tx
     .select({ total: count() })
     .from(schema.residents)
@@ -533,6 +538,7 @@ export async function weekSummaryBySpecialty(
           and e.site_id = ${options.siteId}
           and e.voided_at is null
           and e.occurred_at >= ${weekStart}::timestamptz
+          ${beforeEnd}
           and r.status = 'active'
       )`,
       lastAt: sql<string | null>`(
