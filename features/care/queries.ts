@@ -8,6 +8,7 @@ import {
   gte,
   inArray,
   isNull,
+  lt,
   lte,
   max,
   sql,
@@ -316,6 +317,26 @@ export async function getEncounter(
 ): Promise<EncounterRow | null> {
   const [row] = await selectEncounters(tx).where(eq(schema.careEncounters.id, encounterId));
   return row ?? null;
+}
+
+/**
+ * Las atenciones y evoluciones vigentes (sin anular) de un paciente entre dos
+ * instantes, de la más vieja a la más nueva: el PDF del mes (D12).
+ */
+export async function listResidentEncountersBetween(
+  tx: Transaction,
+  options: { residentId: string; from: Date; to: Date },
+): Promise<EncounterRow[]> {
+  return selectEncounters(tx)
+    .where(
+      and(
+        eq(schema.careEncounters.residentId, options.residentId),
+        isNull(schema.careEncounters.voidedAt),
+        gte(schema.careEncounters.occurredAt, options.from),
+        lt(schema.careEncounters.occurredAt, options.to),
+      ),
+    )
+    .orderBy(asc(schema.careEncounters.occurredAt), asc(schema.careEncounters.id));
 }
 
 /** La última atención vigente (sin anular) de una especialidad para un paciente. */

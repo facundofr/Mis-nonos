@@ -108,7 +108,9 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
   it("con el módulo del cuidado activo, sí", async () => {
     const admin = await permissionsOf(ids.orgB, "admin");
     expect(admin.has("care.read")).toBe(true);
-    expect(admin.size).toBe(24);
+    // Con el PDF mensual de evoluciones (care.export, D12).
+    expect(admin.has("care.export")).toBe(true);
+    expect(admin.size).toBe(25);
   });
 
   it("Profesional registra atenciones, pero no edita datos", async () => {

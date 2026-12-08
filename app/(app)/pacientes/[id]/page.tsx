@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { ActivityList } from "@/components/activity/activity-list";
 import { EvolutionTimeline } from "@/components/care/evolution-timeline";
+import { MonthlyPdfForm } from "@/components/care/monthly-pdf-form";
 import { DocumentChecklist } from "@/components/documents/document-checklist";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -428,6 +429,8 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
               ) : undefined
             }
           />
+          {/* PDF del mes para las auditorías (D12): Master y Administración. */}
+          {permissions.has("care.export") ? <MonthlyPdfForm residentId={id} today={today} /> : null}
           {evolutionSpecialties.length > 1 ? (
             <nav
               aria-label="Filtrar por especialidad"

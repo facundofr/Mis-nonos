@@ -70,6 +70,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "care.snippet_reordered": "Cambió el orden de las frases frecuentes",
   "care.encounter_recorded": "Registró una atención",
   "care.encounter_voided": "Anuló una atención",
+  "care.evolutions_pdf_generated": "Descargó el PDF de evoluciones del mes",
   "emergency.recorded": "Registró una emergencia",
   "emergency.closed": "Cerró una emergencia",
 };

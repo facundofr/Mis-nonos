@@ -3,8 +3,10 @@ import type { SystemRoleKey } from "./policy";
 /*
  * Permisos del MVP: matriz F.3 del plan, confirmada el 01/11/2026 (DC-01),
  * más los del seguimiento del cuidado (docs/decisions/0017) y la asistencia
- * (0020). La base tiene la misma matriz (migraciones 0005, 0035, 0037 y, desde los roles nuevos, 0040);
- * una prueba unitaria compara las dos para que no se separen.
+ * (0020). La base tiene la misma matriz (migraciones 0005, 0035, 0037 y,
+ * desde los roles nuevos, 0040, más los que se suman después, como
+ * care.export en 0048); una prueba unitaria compara las dos para que no se
+ * separen.
  */
 
 /** Módulos activables (E3). Un permiso vale solo si su módulo está activo. */
@@ -147,6 +149,12 @@ export const PERMISSIONS = {
   "care.manage": {
     module: "care",
     description: "Agregar y editar profesionales y especialidades",
+    roles: MANAGERS,
+  },
+  // PDF mensual de evoluciones de un paciente (D12 del roadmap, migración 0048).
+  "care.export": {
+    module: "care",
+    description: "Descargar el PDF del mes con las evoluciones de un paciente",
     roles: MANAGERS,
   },
   "emergencies.manage": {

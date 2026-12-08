@@ -11,18 +11,23 @@ import {
 } from "@/lib/auth/permissions";
 
 // El catálogo está en la migración original y en las que suman permisos. Desde
-// los roles nuevos (docs/decisions/0021), la matriz entera se carga en 0040.
+// los roles nuevos (docs/decisions/0021), la matriz entera se carga en 0040;
+// los permisos que llegan después suman sus pares en su propia migración.
 const read = (file: string) =>
   readFileSync(path.resolve(__dirname, "../../db/migrations", file), "utf8");
+const addedAfterRoles = ["0048_permiso_exportar_evoluciones.sql"];
 const catalogMigrations = [
   "0005_permissions_matrix.sql",
   "0035_care_grants.sql",
   "0037_attendance_grants.sql",
   "0040_roles_master_admin_profesional_asistente.sql",
+  ...addedAfterRoles,
 ]
   .map(read)
   .join("\n");
-const matrixMigration = read("0040_roles_master_admin_profesional_asistente.sql");
+const matrixMigration = ["0040_roles_master_admin_profesional_asistente.sql", ...addedAfterRoles]
+  .map(read)
+  .join("\n");
 // El abono y las novedades se quitaron después (docs/decisions/0024).
 const removalMigration = read("0042_remove_fees_notes_nursing.sql");
 const removed = new Set(
@@ -57,7 +62,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
       .map(([, permission, role]) => `${permission}:${role}`);
     const expected = rolePermissionPairs().map((pair) => `${pair.permission}:${pair.role}`);
     expect(pairs.sort()).toEqual(expected.sort());
-    expect(expected).toHaveLength(65);
+    expect(expected).toHaveLength(67);
   });
 
   it("Master tiene todo, incluido el registro completo de cambios", () => {
@@ -93,6 +98,14 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     expect(permissionsOfRole("admin")).toContain("care.manage");
     // Asistente no lee evoluciones.
     expect(permissionsOfRole("asistente")).not.toContain("care.read");
+  });
+
+  it("el PDF mensual de evoluciones es solo de Master y Administración (D12)", () => {
+    expect(PERMISSIONS["care.export"].module).toBe("care");
+    expect(permissionsOfRole("master")).toContain("care.export");
+    expect(permissionsOfRole("admin")).toContain("care.export");
+    expect(permissionsOfRole("profesional")).not.toContain("care.export");
+    expect(permissionsOfRole("asistente")).not.toContain("care.export");
   });
 
   it("Asistente solo ve a los pacientes y ficha", () => {
