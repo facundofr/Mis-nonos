@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
@@ -10,6 +10,7 @@ import { withTenant } from "@/lib/db/tenant";
 import { emitDomainEvent } from "@/lib/events";
 import type { DomainEventJobData } from "@/lib/jobs/queues";
 import { cleanupExpiredAuth } from "@/worker/jobs/auth-cleanup";
+import { purgeProcessedDomainEvents } from "@/worker/jobs/purge-domain-events";
 import { relayDomainEvents } from "@/worker/relay";
 
 // Etapa 2.5: rol del worker, pasaje de eventos de dominio a la cola
@@ -221,5 +222,39 @@ describe("Limpieza de credenciales vencidas", () => {
       .from(schema.verifications)
       .where(inArray(schema.verifications.id, [oldLink!.id, newLink!.id]));
     expect(links.map((row) => row.id)).toEqual([newLink!.id]);
+  });
+});
+
+describe("Limpieza de eventos de dominio procesados (B6)", () => {
+  it("borra solo los procesados hace más de 90 días; los pendientes y los recientes quedan", async () => {
+    const viejo = await emit(ids.orgA);
+    const reciente = await emit(ids.orgA);
+    const pendienteViejo = await emit(ids.orgB);
+    await owner
+      .update(schema.domainEvents)
+      .set({ processedAt: new Date(Date.now() - 120 * 86_400_000) })
+      .where(eq(schema.domainEvents.id, viejo));
+    await owner
+      .update(schema.domainEvents)
+      .set({ processedAt: new Date(Date.now() - 10 * 86_400_000) })
+      .where(eq(schema.domainEvents.id, reciente));
+    // Pendiente (sin processed_at) aunque sea viejo: nunca se borra.
+    await owner
+      .update(schema.domainEvents)
+      .set({ occurredAt: new Date(Date.now() - 400 * 86_400_000) })
+      .where(eq(schema.domainEvents.id, pendienteViejo));
+
+    const purged = await purgeProcessedDomainEvents(worker);
+    expect(purged).toBeGreaterThanOrEqual(1);
+    const left = await owner
+      .select({ id: schema.domainEvents.id })
+      .from(schema.domainEvents)
+      .where(inArray(schema.domainEvents.id, [viejo, reciente, pendienteViejo]));
+    expect(left.map((row) => row.id).sort()).toEqual([reciente, pendienteViejo].sort());
+  });
+
+  it("la app no puede ejecutar la limpieza", async () => {
+    const error = await pgError(app.execute(sql`select app.purge_processed_domain_events(90)`));
+    expect(error.code).toBe("42501");
   });
 });

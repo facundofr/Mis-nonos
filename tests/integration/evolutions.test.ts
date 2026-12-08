@@ -11,8 +11,18 @@ import {
   weeklyRound,
   weekSummaryBySpecialty,
 } from "@/features/care/queries";
-import { EVOLUTION_REASON, evolutionSchema } from "@/features/care/schemas";
-import { recordEvolution, voidEncounter } from "@/features/care/service";
+import {
+  EVOLUTION_REASON,
+  emergencySchema,
+  encounterSchema,
+  evolutionSchema,
+} from "@/features/care/schemas";
+import {
+  recordEmergency,
+  recordEncounter,
+  recordEvolution,
+  voidEncounter,
+} from "@/features/care/service";
 import { residentDataSchema } from "@/features/residents/schemas";
 import { startAdmission } from "@/features/residents/service";
 import { getMember } from "@/features/users/queries";
@@ -463,5 +473,153 @@ describe("Ronda de la semana", () => {
     expect(byName["Psicología"]).toMatchObject({ done: 0, professionals: 1 });
     // Sin profesionales con cuenta ni evoluciones, no aparece.
     expect(byName["Odontología"]).toBeUndefined();
+  });
+});
+
+// B2 de la auditoría: con mala señal, la persona puede tocar «Guardar» dos
+// veces. El formulario manda el mismo clientRequestId y no se duplica nada.
+describe("Reintentos del mismo formulario", () => {
+  async function auditCount(entityId: string): Promise<number> {
+    const rows = await owner
+      .select({ id: schema.auditEvents.id })
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.entityId, entityId));
+    return rows.length;
+  }
+
+  it("una evolución enviada dos veces queda una sola vez, con una sola auditoría", async () => {
+    const clientRequestId = randomUUID();
+    const save = () =>
+      withTenant(app, org.psychologist, (tx) =>
+        recordEvolution(
+          tx,
+          org.psychologist,
+          {
+            ...evolution({ notes: "Reintento con mala señal." }),
+            residentId: org.residents.bruno,
+            clientRequestId,
+          },
+          NOW,
+        ),
+      );
+    const first = await save();
+    const second = await save();
+    expect(second).toBe(first);
+    const rows = await owner
+      .select({ id: schema.careEncounters.id })
+      .from(schema.careEncounters)
+      .where(eq(schema.careEncounters.clientRequestId, clientRequestId));
+    expect(rows).toHaveLength(1);
+    expect(await auditCount(first)).toBe(1);
+  });
+
+  it("una atención y una emergencia enviadas dos veces tampoco se duplican", async () => {
+    const encounterRequest = randomUUID();
+    const encounter = () =>
+      withTenant(app, org.kinesiologist, (tx) =>
+        recordEncounter(
+          tx,
+          org.kinesiologist,
+          {
+            ...encounterSchema.parse({
+              specialtyId: org.specialties["Kinesiología"],
+              occurredDate: "2026-12-09",
+              occurredTime: "10:00",
+              location: "in_house",
+              reason: "Control",
+            }),
+            residentId: org.residents.ana,
+            clientRequestId: encounterRequest,
+          },
+          NOW,
+        ),
+      );
+    const encounterId = await encounter();
+    expect(await encounter()).toBe(encounterId);
+    expect(await auditCount(encounterId)).toBe(1);
+
+    const emergencyRequest = randomUUID();
+    const emergency = () =>
+      withTenant(app, org.kinesiologist, (tx) =>
+        recordEmergency(
+          tx,
+          org.kinesiologist,
+          {
+            ...emergencySchema.parse({
+              startedDate: "2026-12-09",
+              startedTime: "09:15",
+              description: "Caída en el pasillo, sin golpe en la cabeza.",
+            }),
+            residentId: org.residents.ana,
+            clientRequestId: emergencyRequest,
+          },
+          NOW,
+        ),
+      );
+    const emergencyId = await emergency();
+    expect(await emergency()).toBe(emergencyId);
+    const emergencies = await owner
+      .select({ id: schema.emergencies.id })
+      .from(schema.emergencies)
+      .where(eq(schema.emergencies.clientRequestId, emergencyRequest));
+    expect(emergencies).toHaveLength(1);
+    expect(await auditCount(emergencyId)).toBe(1);
+  });
+
+  it("dos formularios distintos (otro id) sí son dos registros", async () => {
+    const save = (clientRequestId: string) =>
+      withTenant(app, org.psychologist, (tx) =>
+        recordEvolution(
+          tx,
+          org.psychologist,
+          { ...evolution(), residentId: org.residents.ana, clientRequestId },
+          NOW,
+        ),
+      );
+    expect(await save(randomUUID())).not.toBe(await save(randomUUID()));
+  });
+
+  it("el mismo id en otra residencia no choca ni revela nada", async () => {
+    const other = await owner.transaction((tx) =>
+      createOrganization(tx, {
+        organizationName: "Otra residencia (reintentos)",
+        siteName: "Sede",
+        adminEmail: `admin-${randomUUID()}@prueba.test`,
+        adminName: "Administración",
+      }),
+    );
+    const rows = await owner
+      .select({ id: schema.specialties.id, name: schema.specialties.name })
+      .from(schema.specialties)
+      .where(eq(schema.specialties.organizationId, other.organizationId));
+    const kine = rows.find((row) => row.name === "Kinesiología")!.id;
+    const otherPro = await member(other.organizationId, "Otra Kine", "profesional", kine);
+    const otherDirector = await member(other.organizationId, "Otra Dirección", "admin");
+    const otherResident = await resident(
+      other.organizationId,
+      other.siteId,
+      otherDirector,
+      "Dora",
+      "active",
+      "9",
+    );
+    const shared = randomUUID();
+    const mine = await withTenant(app, org.psychologist, (tx) =>
+      recordEvolution(
+        tx,
+        org.psychologist,
+        { ...evolution(), residentId: org.residents.ana, clientRequestId: shared },
+        NOW,
+      ),
+    );
+    const theirs = await withTenant(app, otherPro, (tx) =>
+      recordEvolution(
+        tx,
+        otherPro,
+        { ...evolution(), residentId: otherResident, clientRequestId: shared },
+        NOW,
+      ),
+    );
+    expect(theirs).not.toBe(mine);
   });
 });

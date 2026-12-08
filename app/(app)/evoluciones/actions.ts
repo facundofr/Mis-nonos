@@ -7,7 +7,7 @@ import { z } from "zod";
 import { evolutionSchema } from "@/features/care/schemas";
 import { recordEvolution } from "@/features/care/service";
 import { inTenant, runAction } from "@/lib/actions";
-import { fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
+import { clientRequestIdFrom, fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
 
 const id = z.uuid();
 
@@ -29,7 +29,11 @@ export async function recordEvolutionAction(
     "care.record",
     async (context) => {
       await inTenant(context, (tx) =>
-        recordEvolution(tx, context.tenant, { ...parsed.data, residentId }),
+        recordEvolution(tx, context.tenant, {
+          ...parsed.data,
+          residentId,
+          clientRequestId: clientRequestIdFrom(formData),
+        }),
       );
       return { success: "ok" };
     },

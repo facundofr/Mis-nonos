@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { CheckboxField, Field, Textarea } from "@/components/ui/field";
 import { FormMessage, SubmitButton } from "@/components/ui/form-status";
+import { RequestIdField } from "@/components/ui/request-id-field";
 import { Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/forms";
 
@@ -82,6 +83,7 @@ export function EmergencyForm({
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
       <FormMessage state={state} />
+      <RequestIdField />
       <div className="grid grid-cols-2 gap-3">
         <Field id="startedDate" label="Fecha" required error={errors?.startedDate}>
           {(control) => (

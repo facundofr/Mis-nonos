@@ -33,6 +33,7 @@ import { createLogger, serializeError, type Logger } from "@/lib/logger";
 
 import { cleanupExpiredAuth } from "./jobs/auth-cleanup";
 import { purgeStaleAdmissionRequests } from "./jobs/purge-admission-requests";
+import { purgeProcessedDomainEvents } from "./jobs/purge-domain-events";
 import { relayDomainEvents } from "./relay";
 
 /** Zona horaria de los trabajos programados del sistema. */
@@ -208,11 +209,20 @@ async function registerQueues(
     }),
   );
 
+  await boss.work(
+    QUEUES.purgeDomainEvents.name,
+    safe(logger, QUEUES.purgeDomainEvents.name, async () => {
+      const purged = await purgeProcessedDomainEvents(workerDb);
+      logger.info({ purged }, "Eventos de dominio procesados borrados");
+    }),
+  );
+
   // Todos los días a las 03:15, cuando casi no hay uso.
   await boss.schedule(QUEUES.authCleanup.name, "15 3 * * *", null, { tz: SYSTEM_TIMEZONE });
   await boss.schedule(QUEUES.purgeAdmissionRequests.name, "45 3 * * *", null, {
     tz: SYSTEM_TIMEZONE,
   });
+  await boss.schedule(QUEUES.purgeDomainEvents.name, "30 4 * * *", null, { tz: SYSTEM_TIMEZONE });
 }
 
 /**

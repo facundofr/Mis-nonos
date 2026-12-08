@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { Field, Select, Textarea } from "@/components/ui/field";
 import { FormMessage, SubmitButton } from "@/components/ui/form-status";
+import { RequestIdField } from "@/components/ui/request-id-field";
 import { Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/forms";
 
@@ -40,6 +41,7 @@ export function EncounterForm({
   return (
     <form action={action} className="flex flex-col gap-5" noValidate>
       <FormMessage state={state} />
+      <RequestIdField />
       <Field id="specialtyId" label="Especialidad" required error={errors?.specialtyId}>
         {(control) => (
           <Select
