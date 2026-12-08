@@ -1,19 +1,19 @@
 import { and, eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import * as schema from "@/db/schema";
 import { markRead } from "@/features/notifications/service";
 import { requireAppContext } from "@/lib/auth/session";
 import { getDb, withTenant } from "@/lib/db";
+import { localRedirect } from "@/lib/navigation/redirect";
 
 /** Abrir un aviso: lo marca como leído y lleva a su pantalla (solo rutas internas). */
-export async function GET(request: Request, { params }: RouteContext<"/notificaciones/[id]">) {
+export async function GET(_request: Request, { params }: RouteContext<"/notificaciones/[id]">) {
   const { id } = await params;
   const context = await requireAppContext();
-  let target = "/notificaciones";
+  let link: string | null = null;
   if (z.uuid().safeParse(id).success) {
-    const link = await withTenant(getDb(), context.tenant, async (tx) => {
+    link = await withTenant(getDb(), context.tenant, async (tx) => {
       await markRead(tx, context.user.id, [id]);
       const [row] = await tx
         .select({ link: schema.notifications.link })
@@ -26,8 +26,7 @@ export async function GET(request: Request, { params }: RouteContext<"/notificac
         );
       return row?.link ?? null;
     });
-    // Solo rutas de la app: nunca otro dominio.
-    if (link && link.startsWith("/") && !link.startsWith("//")) target = link;
   }
-  return NextResponse.redirect(new URL(target, request.url));
+  // Solo rutas de la app: nunca otro dominio.
+  return localRedirect(link, "/notificaciones");
 }
