@@ -7,7 +7,7 @@
 #
 # Versiones fijadas: docs/decisions/0001 y 0006.
 
-ARG NODE_IMAGE=node:24.22.1-bookworm-slim
+ARG NODE_IMAGE=node:24.23.0-bookworm-slim
 
 # --- Dependencias -----------------------------------------------------------
 FROM ${NODE_IMAGE} AS deps
