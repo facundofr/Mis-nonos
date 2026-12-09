@@ -3,12 +3,27 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { Card, CardHeader } from "@/components/ui/card";
-import type { ControlRow } from "@/features/care/queries";
+import { upcomingControls, type ControlRow } from "@/features/care/queries";
 import { EVOLUTION_REASON } from "@/features/care/schemas";
 import { fullName } from "@/features/residents/format";
+import { inTenant } from "@/lib/actions";
 import { isSectionHidden } from "@/lib/navigation/hidden";
 
-import { MONTHS } from "./format";
+import { MONTHS, shiftDays } from "./format";
+import type { HomeContext } from "./home-context";
+
+/**
+ * La agenda: los controles de hoy a 30 días. Los vencidos van arriba, en
+ * "Tareas del turno".
+ */
+export async function Agenda({ home }: { home: HomeContext }) {
+  const { context, site, today } = home;
+  const until = shiftDays(today, 30);
+  const agenda = (
+    await inTenant(context, (tx) => upcomingControls(tx, { siteId: site.id, today }))
+  ).filter((item) => item.nextControlOn >= today && item.nextControlOn <= until);
+  return <AgendaCard agenda={agenda} today={today} />;
+}
 
 /** Agenda de la residencia: controles de los próximos 30 días (los vencidos, marcados). */
 export function AgendaCard({ agenda, today }: { agenda: ControlRow[]; today: string }) {

@@ -3,6 +3,22 @@ import Link from "next/link";
 
 import { ProgressBar } from "@/components/care/evolution-round";
 import { buttonClassName } from "@/components/ui/button";
+import { countRoundProgress } from "@/features/care/queries";
+import { inTenant } from "@/lib/actions";
+
+import type { HomeContext } from "./home-context";
+
+/** La ronda del Profesional: cuántos lleva de cuántos, contado en la base. */
+export async function MyRound({ home }: { home: HomeContext }) {
+  const { context, site, specialty, weekStart, weekLabel } = home;
+  if (!specialty) return null;
+  const { done, total } = await inTenant(context, (tx) =>
+    countRoundProgress(tx, { siteId: site.id, specialtyId: specialty.id, weekStart }),
+  );
+  return (
+    <MyRoundCard specialtyName={specialty.name} done={done} total={total} weekLabel={weekLabel} />
+  );
+}
 
 /** "Tu ronda de <especialidad>" del Profesional (docs/decisions/0026). */
 export function MyRoundCard({

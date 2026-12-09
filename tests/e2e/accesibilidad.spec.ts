@@ -55,14 +55,12 @@ test("ingreso, Inicio, ficha del paciente y Evoluciones sin violaciones serias d
   // Inicio de Administración, con un paciente.
   await page.goto("/inicio");
   await expect(page.getByRole("heading", { name: /^Buen(os|as) / })).toBeVisible();
-  await expectNoSeriousViolations(page, "Inicio", {
-    // TODO(frontend): link-in-text-block (serious). En "Actividad reciente"
-    // (app/(app)/inicio/page.tsx), el nombre del paciente es un enlace dentro
-    // del texto que solo se distingue por el color: subrayarlo siempre (no
-    // solo al pasar el mouse) o darle 3:1 de contraste con el texto. Al
-    // corregirlo, sacar esta excepción.
-    exclude: ['[aria-labelledby="actividad"] a[href^="/pacientes/"]'],
-  });
+  // La actividad reciente va plegada: se abre para que axe también la revise.
+  await page
+    .getByRole("region", { name: "Actividad reciente" })
+    .getByText(/^Ver (el último cambio|los últimos \d+ cambios)$/)
+    .click();
+  await expectNoSeriousViolations(page, "Inicio");
 
   // Ficha del paciente.
   await page.goto(ficha);

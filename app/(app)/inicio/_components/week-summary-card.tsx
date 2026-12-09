@@ -3,7 +3,27 @@ import Link from "next/link";
 
 import { WeekSummaryList } from "@/components/care/evolution-round";
 import { Card, CardHeader } from "@/components/ui/card";
-import type { SpecialtyWeekRow } from "@/features/care/queries";
+import { weekSummaryBySpecialty, type SpecialtyWeekRow } from "@/features/care/queries";
+import { inTenant } from "@/lib/actions";
+
+import type { HomeContext } from "./home-context";
+
+/** Evoluciones de la semana por especialidad (Administración y Master, sin especialidad). */
+export async function WeekSummary({ home }: { home: HomeContext }) {
+  const { context, permissions, site, weekStart, weekLabel, now } = home;
+  const summary = await inTenant(context, (tx) =>
+    weekSummaryBySpecialty(tx, { siteId: site.id, weekStart }),
+  );
+  return (
+    <WeekSummaryCard
+      summary={summary}
+      weekLabel={weekLabel}
+      canManageUsers={permissions.has("users.manage")}
+      now={now}
+      timeZone={site.timezone}
+    />
+  );
+}
 
 /** "Evoluciones de la semana" de Administración: una fila por especialidad (0026). */
 export function WeekSummaryCard({
