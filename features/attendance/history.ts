@@ -178,3 +178,79 @@ export function monthWeeks(month: Month): (string | null)[][] {
   for (let index = 0; index < days.length; index += 7) weeks.push(days.slice(index, index + 7));
   return weeks;
 }
+
+/**
+ * Qué registros hay que leer para armar las estadías del mes: 36 h de más a
+ * cada lado, para no cortar una guardia que cruza el cambio de mes (y nada
+ * después de ahora).
+ */
+export function monthRecordsWindow(
+  month: Month,
+  timeZone: string,
+  now: Date,
+): { from: Date; to: Date } {
+  const { from, to } = monthRange(month, timeZone);
+  return {
+    from: new Date(from.getTime() - OPEN_ENTRY_MAX_MS),
+    to: new Date(Math.min(to.getTime() + OPEN_ENTRY_MAX_MS, now.getTime() + 60_000)),
+  };
+}
+
+export interface MonthSession extends AttendanceSession {
+  /** Día de la sede (AAAA-MM-DD) en que empieza la estadía. */
+  day: string;
+  name: string;
+}
+
+/** Las estadías que empiezan en el mes, con su día y el nombre de la persona. */
+export function monthSessions(
+  records: readonly (AttendanceRecord & { name: string })[],
+  options: { month: Month; timeZone: string; now: Date },
+): MonthSession[] {
+  const names = new Map(records.map((record) => [record.userId, record.name]));
+  const key = monthKey(options.month);
+  return pairSessions(records, options.now)
+    .map((session) => ({
+      ...session,
+      day: sessionDayKey(session, options.timeZone),
+      name: names.get(session.userId) ?? "",
+    }))
+    .filter((session) => session.day.startsWith(key));
+}
+
+export interface PersonMonth {
+  userId: string;
+  name: string;
+  /** Días con al menos una estadía. */
+  days: number;
+  /** Tiempo trabajado en el mes: estadías cerradas o en curso. */
+  ms: number;
+  /** Tiempo trabajado por día (AAAA-MM-DD). */
+  msByDay: Map<string, number>;
+  /** Estadías sin entrada o sin salida (no suman horas). */
+  gaps: number;
+}
+
+/**
+ * Horas del mes por persona, ordenadas por nombre: lo que muestra el
+ * historial y lo que lleva el CSV (B3), con la misma cuenta.
+ */
+export function summarizeByPerson(sessions: readonly MonthSession[]): PersonMonth[] {
+  const people = new Map<string, PersonMonth>();
+  for (const session of sessions) {
+    const row = people.get(session.userId) ?? {
+      userId: session.userId,
+      name: session.name,
+      days: 0,
+      ms: 0,
+      msByDay: new Map<string, number>(),
+      gaps: 0,
+    };
+    if (!row.msByDay.has(session.day)) row.days += 1;
+    row.msByDay.set(session.day, (row.msByDay.get(session.day) ?? 0) + (session.durationMs ?? 0));
+    row.ms += session.durationMs ?? 0;
+    if (session.status === "missing_entry" || session.status === "missing_exit") row.gaps += 1;
+    people.set(session.userId, row);
+  }
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
+}

@@ -63,7 +63,7 @@ y con el piloto, no se supone.
   de ingreso (carga manual y landing pública), ficha y registro de
   emergencias, atenciones de profesionales, evoluciones semanales por
   especialidad (decisión 0026), especialidades y profesionales externos,
-  personal con fichaje por QR e historial por mes (0020 y 0025), avisos
+  personal con fichaje por QR (impreso o en una pantalla que cambia) e historial y horas por mes en CSV (0020, 0025 y 0030), avisos
   dentro de la app y por email, registro de cambios y guía de uso.
 - Se quitaron el abono, las novedades y la sección Enfermería (decisión
   0024). El traspaso de turno está oculto y no abre ni por URL (0023 y

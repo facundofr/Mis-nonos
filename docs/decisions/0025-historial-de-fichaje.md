@@ -25,3 +25,22 @@
    - Se busca por mes con las flechas o con el selector de mes.
 3. **Encabezado:** ya no muestra el turno actual ("Turno Mañana · 06–14 h"),
    y el layout de la app ya no consulta la sede para eso.
+
+## Actualización (09/12/2026): horas del mes en CSV
+
+Es B3 del roadmap. En `/fichaje/historial`, «Descargar CSV» baja las horas
+del mes elegido (`/api/fichaje/horas-csv?mes=AAAA-MM`):
+
+1. **Una fila por persona y una columna por día**, más el total del mes,
+   los días trabajados y las estadías sin cerrar. Es la misma cuenta que
+   «Horas del mes por persona» (`summarizeByPerson`, en
+   `features/attendance/history.ts`): una prueba de integración compara
+   los totales de los dos. Una estadía cuenta en el día de la entrada.
+2. **Para Excel en español:** separador `;`, BOM UTF-8, fechas
+   `dd/mm/aaaa`, horas con coma decimal (`8,50`, redondeadas a minutos
+   como el historial) y renglones CRLF. Un nombre que empieza con `=`,
+   `+`, `-` o `@` va con un apóstrofo adelante, para que Excel no lo tome
+   como una fórmula.
+3. **Solo con `attendance.read`** (quien ya ve el historial). Cada descarga
+   queda en la auditoría (`attendance.hours_exported`) con el mes y cuántas
+   personas, sin nombres ni horas.

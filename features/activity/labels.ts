@@ -14,6 +14,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "attendance.out": "Registró su salida",
   "attendance.token_rotated": "Cambió el código QR de asistencia",
   "attendance.qr_mode_changed": "Cambió cómo se ficha (QR impreso o en pantalla)",
+  "attendance.hours_exported": "Descargó las horas del mes (CSV)",
   "invitation.created": "Invitó a una persona",
   "invitation.accepted": "Aceptó la invitación",
   "invitation.revoked": "Anuló una invitación",
