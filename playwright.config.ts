@@ -13,11 +13,14 @@ import { defineConfig, devices } from "@playwright/test";
  * - Localmente: `next dev` y el Edge instalado (sin bajar navegadores). Con
  *   E2E_BASE_URL se cambia el puerto (por ejemplo, http://localhost:3556) y
  *   con E2E_CHANNEL el navegador (por ejemplo, chrome).
- * - En CI (variable CI): la app compilada en modo producción (`next start`,
- *   después de `next build`) y el Chromium de Playwright. Las variables de
- *   la app las define el workflow (.github/workflows/ci.yml).
+ * - En CI (variable CI): el Chromium de Playwright, contra la imagen de la
+ *   app que levanta el workflow (.github/workflows/ci.yml), igual que en el
+ *   VPS. Las variables de la app las define el workflow.
+ * - Con E2E_EXTERNAL_SERVER, Playwright no levanta ninguna app: usa la que ya
+ *   atiende en E2E_BASE_URL (la imagen en la CI, o staging).
  */
 const ci = Boolean(process.env.CI);
+const externalServer = Boolean(process.env.E2E_EXTERNAL_SERVER);
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const server = new URL(baseURL);
 const port = server.port || (server.protocol === "https:" ? "443" : "80");
@@ -40,7 +43,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   // Localmente, fuera del proyecto: si no, el servidor de desarrollo ve los
   // archivos nuevos de cada prueba como cambios y recarga la página sin
-  // parar. En CI `next start` no mira los archivos, y el workflow sube esta
+  // parar. En CI la app no mira los archivos, y el workflow sube esta
   // carpeta y el reporte si algo falla.
   outputDir: ci ? "test-results" : path.join(tmpdir(), "residencia360-e2e"),
   forbidOnly: ci,
@@ -67,14 +70,16 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: ci
-      ? `corepack pnpm start --hostname ${server.hostname} --port ${port}`
-      : `corepack pnpm dev --hostname ${server.hostname} --port ${port}`,
-    url: new URL("/api/health", baseURL).href,
-    env: ci ? {} : localMailpit,
-    // En CI arranca siempre la app recién compilada.
-    reuseExistingServer: !ci,
-    timeout: 120_000,
-  },
+  webServer: externalServer
+    ? undefined
+    : {
+        command: ci
+          ? `corepack pnpm start --hostname ${server.hostname} --port ${port}`
+          : `corepack pnpm dev --hostname ${server.hostname} --port ${port}`,
+        url: new URL("/api/health", baseURL).href,
+        env: ci ? {} : localMailpit,
+        // En CI arranca siempre la app recién compilada.
+        reuseExistingServer: !ci,
+        timeout: 120_000,
+      },
 });
