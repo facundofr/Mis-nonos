@@ -115,7 +115,8 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
       meta: `${item.specialtyName} · era para el ${formatDateKey(item.nextControlOn).slice(0, 5)}`,
     })),
   ];
-  const hidden = overdue.length - OVERDUE_SHOWN;
+  const hidden = Math.max(overdue.length - OVERDUE_SHOWN, 0);
+  const total = items.length + hidden;
 
   const handoverAction =
     canHandover && current ? (
@@ -127,9 +128,9 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
           ? "Entregar turno"
           : `Entrega en ${duration(current.endsAt.getTime() - now.getTime())}`}
       </Link>
-    ) : items.length > 0 ? (
+    ) : total > 0 ? (
       <span className="flex min-w-7 items-center justify-center rounded-full bg-secondary px-2 py-0.5 text-sm font-semibold text-secondary-foreground tabular-nums">
-        {items.length}
+        {total}
         <span className="sr-only"> para hacer</span>
       </span>
     ) : null;
