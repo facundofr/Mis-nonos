@@ -102,7 +102,9 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
     expect(admin.has("attendance.read")).toBe(true);
     expect(admin.has("users.manage")).toBe(true);
     expect(admin.has("care.read")).toBe(false);
-    expect(admin.size).toBe(20);
+    // Los indicadores del mes (reports.read, B5) son del núcleo.
+    expect(admin.has("reports.read")).toBe(true);
+    expect(admin.size).toBe(21);
   });
 
   it("con el módulo del cuidado activo, sí", async () => {
@@ -110,7 +112,7 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
     expect(admin.has("care.read")).toBe(true);
     // Con el PDF mensual de evoluciones (care.export, D12).
     expect(admin.has("care.export")).toBe(true);
-    expect(admin.size).toBe(25);
+    expect(admin.size).toBe(26);
   });
 
   it("Profesional registra atenciones, pero no edita datos", async () => {

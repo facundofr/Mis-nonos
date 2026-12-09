@@ -15,7 +15,7 @@ import {
 // los permisos que llegan después suman sus pares en su propia migración.
 const read = (file: string) =>
   readFileSync(path.resolve(__dirname, "../../db/migrations", file), "utf8");
-const addedAfterRoles = ["0048_permiso_exportar_evoluciones.sql"];
+const addedAfterRoles = ["0048_permiso_exportar_evoluciones.sql", "0053_permiso_indicadores.sql"];
 const catalogMigrations = [
   "0005_permissions_matrix.sql",
   "0035_care_grants.sql",
@@ -62,7 +62,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
       .map(([, permission, role]) => `${permission}:${role}`);
     const expected = rolePermissionPairs().map((pair) => `${pair.permission}:${pair.role}`);
     expect(pairs.sort()).toEqual(expected.sort());
-    expect(expected).toHaveLength(67);
+    expect(expected).toHaveLength(69);
   });
 
   it("Master tiene todo, incluido el registro completo de cambios", () => {
@@ -106,6 +106,14 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     expect(permissionsOfRole("admin")).toContain("care.export");
     expect(permissionsOfRole("profesional")).not.toContain("care.export");
     expect(permissionsOfRole("asistente")).not.toContain("care.export");
+  });
+
+  it("los indicadores del mes son solo de Master y Administración (B5)", () => {
+    expect(PERMISSIONS["reports.read"].module).toBe("core");
+    expect(permissionsOfRole("master")).toContain("reports.read");
+    expect(permissionsOfRole("admin")).toContain("reports.read");
+    expect(permissionsOfRole("profesional")).not.toContain("reports.read");
+    expect(permissionsOfRole("asistente")).not.toContain("reports.read");
   });
 
   it("Asistente solo ve a los pacientes y ficha", () => {
