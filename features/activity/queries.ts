@@ -14,7 +14,13 @@ import { LOG_GROUP_PATTERNS, type LogGroup } from "./log-groups";
  */
 
 /** Lo que se registra sobre un paciente en otras tablas (llevan residentId en metadata). */
-const RESIDENT_RELATED_ENTITIES = ["care_encounter", "emergency", "vital_sign", "care_alert"];
+const RESIDENT_RELATED_ENTITIES = [
+  "care_encounter",
+  "emergency",
+  "vital_sign",
+  "care_alert",
+  "care_team",
+];
 
 export interface ActivityItem {
   id: string;

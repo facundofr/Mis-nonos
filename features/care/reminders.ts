@@ -4,6 +4,7 @@ import * as schema from "@/db/schema";
 import type { Transaction } from "@/lib/db/client";
 import { startOfLocalWeek } from "@/lib/time/zoned";
 
+import { usersWithAssignments } from "../care-team/queries";
 import { findWorkSite, type SiteRow } from "../organizations/queries";
 import { roundProgress, weeklyRound, weekSummaryBySpecialty } from "./queries";
 
@@ -84,6 +85,7 @@ export interface RoundReminder extends Recipient {
  */
 export async function pendingRoundReminders(tx: Transaction, now: Date): Promise<RoundReminder[]> {
   const members = await activeMembers(tx, ["profesional"]);
+  const assigned = await usersWithAssignments(tx);
   const siteOf = siteFinder(tx);
   const rounds = new Map<string, { weekStart: string; pending: number; total: number }>();
   const reminders: RoundReminder[] = [];
@@ -91,7 +93,9 @@ export async function pendingRoundReminders(tx: Transaction, now: Date): Promise
     if (!member.specialtyId || !member.specialtyName || !member.specialtyActive) continue;
     const site = await siteOf(member.siteId);
     if (!site) continue;
-    const key = `${site.id}:${member.specialtyId}`;
+    // Con pacientes asignados (B1, 0035), la ronda es propia; sin, la de la especialidad.
+    const own = assigned.has(member.userId);
+    const key = `${site.id}:${member.specialtyId}${own ? `:${member.userId}` : ""}`;
     let round = rounds.get(key);
     if (!round) {
       const week = startOfLocalWeek(now, site.timezone);
@@ -99,6 +103,7 @@ export async function pendingRoundReminders(tx: Transaction, now: Date): Promise
         siteId: site.id,
         specialtyId: member.specialtyId,
         weekStart: week.at,
+        assignedTo: member.userId,
       });
       const progress = roundProgress(rows);
       round = {

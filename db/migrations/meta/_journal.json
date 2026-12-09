@@ -407,6 +407,20 @@
       "when": 1796841339526,
       "tag": "0057_alertas_del_cuidado_permisos",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796841938714,
+      "tag": "0058_equipo_tratante",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796841948390,
+      "tag": "0059_equipo_tratante_permisos",
+      "breakpoints": true
     }
   ]
 }

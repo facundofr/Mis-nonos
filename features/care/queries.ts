@@ -17,6 +17,8 @@ import {
 import * as schema from "@/db/schema";
 import type { Transaction } from "@/lib/db/client";
 
+import { inMyRound } from "../care-team/queries";
+
 /*
  * Lecturas del seguimiento del cuidado (dentro de withTenant). La base
  * además exige care.read o emergencies.manage en sus políticas: sin el
@@ -406,6 +408,18 @@ export async function mySpecialty(tx: Transaction, userId: string): Promise<MySp
   return row ?? null;
 }
 
+export interface RoundOptions {
+  siteId: string;
+  specialtyId: string;
+  weekStart: Date;
+  /**
+   * La ronda propia de un Profesional (B1, docs/decisions/0035): si tiene
+   * pacientes asignados en el equipo tratante, solo esos; si no, todos.
+   * Sin esto (Administración mirando una especialidad), todos.
+   */
+  assignedTo?: string;
+}
+
 export interface RoundRow {
   residentId: string;
   firstName: string;
@@ -426,10 +440,7 @@ export interface RoundRow {
  * quién la registró. Por número de habitación y apellido, como se recorre
  * la casa.
  */
-export async function weeklyRound(
-  tx: Transaction,
-  options: { siteId: string; specialtyId: string; weekStart: Date },
-): Promise<RoundRow[]> {
+export async function weeklyRound(tx: Transaction, options: RoundOptions): Promise<RoundRow[]> {
   const latest = tx
     .selectDistinctOn([schema.careEncounters.residentId], {
       residentId: schema.careEncounters.residentId,
@@ -468,6 +479,7 @@ export async function weeklyRound(
       and(
         eq(schema.residents.siteId, options.siteId),
         inArray(schema.residents.status, ["active", "hospitalized"]),
+        options.assignedTo ? inMyRound(options.assignedTo) : undefined,
       ),
     )
     .orderBy(
@@ -500,7 +512,7 @@ export function roundProgress(rows: readonly RoundRow[]): { done: number; total:
  */
 export async function countRoundProgress(
   tx: Transaction,
-  options: { siteId: string; specialtyId: string; weekStart: Date },
+  options: RoundOptions,
 ): Promise<{ done: number; total: number }> {
   const [row] = await tx
     .select({
@@ -515,7 +527,13 @@ export async function countRoundProgress(
       ))::int`,
     })
     .from(schema.residents)
-    .where(and(eq(schema.residents.siteId, options.siteId), eq(schema.residents.status, "active")));
+    .where(
+      and(
+        eq(schema.residents.siteId, options.siteId),
+        eq(schema.residents.status, "active"),
+        options.assignedTo ? inMyRound(options.assignedTo) : undefined,
+      ),
+    );
   return { done: row?.done ?? 0, total: row?.total ?? 0 };
 }
 

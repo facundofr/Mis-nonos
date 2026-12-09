@@ -428,7 +428,11 @@ export const vitalSigns = pgTable(
 );
 
 /** Reglas de alerta (A4 del roadmap, docs/decisions/0034). */
-export const CARE_ALERT_RULES = ["weight_loss", "repeated_emergencies", "vital_out_of_range"] as const;
+export const CARE_ALERT_RULES = [
+  "weight_loss",
+  "repeated_emergencies",
+  "vital_out_of_range",
+] as const;
 export type CareAlertRule = (typeof CARE_ALERT_RULES)[number];
 
 /**
@@ -505,5 +509,60 @@ export const careAlerts = pgTable(
       using: sql`${inOrg} and ${systemOr("care.manage")}`,
       withCheck: sql`${inOrg} and ${systemOr("care.manage")}`,
     }),
+  ],
+);
+
+/**
+ * Equipo tratante (B1 del roadmap, docs/decisions/0035): qué Profesionales
+ * de la residencia (cuentas con especialidad) atienden a cada paciente. Lo
+ * arman Master y Administración desde la ficha (care.manage); lo ve quien
+ * ve el cuidado (care.read). Un Profesional con pacientes asignados ve solo
+ * esos en su ronda; sin asignaciones, a todos (como antes). No se borra: se
+ * da de baja (`ended_at`) y queda el historial. La especialidad es la que
+ * tenía la cuenta al asignarla.
+ */
+export const careTeam = pgTable(
+  "care_team",
+  {
+    id: primaryId(),
+    organizationId: organizationId(),
+    siteId: uuid("site_id").notNull(),
+    residentId: uuid("resident_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    specialtyId: uuid("specialty_id").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endedBy: uuid("ended_by").references(() => users.id, { onDelete: "restrict" }),
+  },
+  (t) => [
+    // Una sola asignación vigente por paciente y profesional.
+    uniqueIndex("care_team_active_unique")
+      .on(t.residentId, t.userId)
+      .where(sql`${t.endedAt} is null`),
+    index("care_team_user_active_idx")
+      .on(t.userId, t.residentId)
+      .where(sql`${t.endedAt} is null`),
+    foreignKey({
+      name: "care_team_site_organization_fk",
+      columns: [t.siteId, t.organizationId],
+      foreignColumns: [sites.id, sites.organizationId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "care_team_resident_organization_fk",
+      columns: [t.residentId, t.organizationId],
+      foreignColumns: [residents.id, residents.organizationId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "care_team_specialty_organization_fk",
+      columns: [t.specialtyId, t.organizationId],
+      foreignColumns: [specialties.id, specialties.organizationId],
+    }).onDelete("restrict"),
+    check("care_team_ended_check", sql`(${t.endedAt} is null) = (${t.endedBy} is null)`),
+    ...carePolicies("care_team", "care.read", "care.manage"),
   ],
 );

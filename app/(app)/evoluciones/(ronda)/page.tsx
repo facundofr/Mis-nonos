@@ -17,6 +17,7 @@ import {
   weekSummaryBySpecialty,
   type RoundRow,
 } from "@/features/care/queries";
+import { countMyAssignments } from "@/features/care-team/queries";
 import { fullName } from "@/features/residents/format";
 import { inTenant } from "@/lib/actions";
 import { getPermissions, requirePermission } from "@/lib/auth/authorization";
@@ -92,8 +93,13 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
             siteId: site.id,
             specialtyId: specialty.id,
             weekStart: week.at,
+            // La ronda propia: con pacientes asignados, solo esos (B1, 0035).
+            assignedTo: mine ? context.user.id : undefined,
           })
         : [],
+      assigned: mine
+        ? await countMyAssignments(tx, { userId: context.user.id, siteId: site.id })
+        : 0,
       summary:
         !specialty && permissions.has("care.manage")
           ? await weekSummaryBySpecialty(tx, { siteId: site.id, weekStart: week.at })
@@ -160,7 +166,7 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
     );
   }
 
-  const { specialty, round, mine } = data;
+  const { specialty, round, mine, assigned } = data;
   const readOnly = !mine;
   const { done, total } = roundProgress(round);
   const pending = round.filter((row) => row.status === "active" && !row.doneThisWeek);
@@ -224,6 +230,13 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
           </span>
         </span>
         <ProgressBar value={done} max={total} />
+        {!readOnly && assigned > 0 ? (
+          <span className="text-sm text-muted-foreground">
+            {assigned === 1
+              ? "Ves al paciente que tenés asignado en su equipo tratante."
+              : `Ves a los ${assigned} pacientes que tenés asignados en su equipo tratante.`}
+          </span>
+        ) : null}
       </Card>
 
       {total === 0 && away.length === 0 ? (
