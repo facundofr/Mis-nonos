@@ -421,6 +421,20 @@
       "when": 1796841948390,
       "tag": "0059_equipo_tratante_permisos",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796842312145,
+      "tag": "0060_tareas",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796842327178,
+      "tag": "0061_tareas_permisos",
+      "breakpoints": true
     }
   ]
 }

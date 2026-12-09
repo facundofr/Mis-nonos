@@ -12,7 +12,7 @@ import { lastEncounterOf, listSnippets, mySpecialty } from "@/features/care/quer
 import { fullName } from "@/features/residents/format";
 import { getResident, listAllergies } from "@/features/residents/queries";
 import { inTenant } from "@/lib/actions";
-import { requirePermission } from "@/lib/auth/authorization";
+import { getPermissions, requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 import { formatDateKey } from "@/lib/time/format";
 import { localDateKey, startOfLocalWeek, toLocal } from "@/lib/time/zoned";
@@ -32,7 +32,10 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
   const context = await requirePermission("care.record");
   const { residentId } = await params;
   if (!z.uuid().safeParse(residentId).success) notFound();
-  const { site } = await getSiteContext(context);
+  const [{ site }, permissions] = await Promise.all([
+    getSiteContext(context),
+    getPermissions(context),
+  ]);
 
   const data = await inTenant(context, async (tx) => {
     const specialty = await mySpecialty(tx, context.user.id);
@@ -172,6 +175,16 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
           }}
         />
       )}
+
+      {/* Tareas con responsable (B4, 0036): se crean en la ficha, con el formulario completo. */}
+      {!inactive && permissions.has("tasks.manage") ? (
+        <Link
+          href={`/pacientes/${residentId}?tab=tareas#nueva-tarea` as Route}
+          className="flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
+        >
+          ¿Hace falta que alguien haga algo? Crear una tarea para {name}
+        </Link>
+      ) : null}
     </div>
   );
 }

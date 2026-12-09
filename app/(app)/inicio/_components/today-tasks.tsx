@@ -7,6 +7,7 @@ import { countOpenAlerts, listOpenAlerts } from "@/features/alerts/queries";
 import { ALERT_RULE_LABELS } from "@/features/alerts/rules";
 import { listEmergencies, upcomingControls } from "@/features/care/queries";
 import { canDeliverAt } from "@/features/handover/rules";
+import { countMyTasks, listMyTasks } from "@/features/tasks/queries";
 import { fullName } from "@/features/residents/format";
 import { inTenant } from "@/lib/actions";
 import { formatDateKey, formatWhen } from "@/lib/time/format";
@@ -19,6 +20,8 @@ import { TaskList, type TaskItem } from "./task-list";
 const OVERDUE_SHOWN = 5;
 /** Alertas abiertas que se listan; del resto se dice cuántas hay. */
 const ALERTS_SHOWN = 5;
+/** Tareas pendientes que se listan; del resto se dice cuántas hay. */
+const TASKS_SHOWN = 5;
 
 /** "a", "a y b", "a, b y c". */
 function joinList(parts: string[]): string {
@@ -35,6 +38,7 @@ export function taskSources(home: HomeContext): string[] {
   return [
     permissions.has("emergencies.manage") ? "emergencias en curso" : null,
     permissions.has("care.manage") ? "alertas del cuidado" : null,
+    permissions.has("tasks.complete") ? "tus tareas" : null,
     canHandover ? "la entrega del turno" : null,
     permissions.has("care.read")
       ? specialty
@@ -53,9 +57,20 @@ export function taskSources(home: HomeContext): string[] {
  */
 export async function TodayTasks({ home }: { home: HomeContext }) {
   const { context, permissions, site, today, now, current, specialty, canHandover } = home;
-  const { emergencies, alerts, alertCount, requests, overdue } = await inTenant(
+  const mine = {
+    siteId: site.id,
+    userId: context.user.id,
+    roleId: context.membership.roleId,
+    today,
+    current: current ? { shiftId: current.shift.id, shiftDate: current.shiftDate } : null,
+  };
+  const { emergencies, alerts, alertCount, tasks, taskCount, requests, overdue } = await inTenant(
     context,
     async (tx) => {
+      // Las tareas de la persona o de su rol que tocan ahora (B4, 0036).
+      const tasks = permissions.has("tasks.complete")
+        ? await listMyTasks(tx, { ...mine, limit: TASKS_SHOWN })
+        : [];
       // Las alertas por reglas (A4, 0034) las reciben quienes gestionan el cuidado.
       const alerts = permissions.has("care.manage")
         ? await listOpenAlerts(tx, { siteId: site.id, limit: ALERTS_SHOWN })
@@ -67,6 +82,8 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
             )
           : [],
         alerts,
+        tasks,
+        taskCount: tasks.length === TASKS_SHOWN ? await countMyTasks(tx, mine) : tasks.length,
         alertCount:
           alerts.length === ALERTS_SHOWN ? await countOpenAlerts(tx, site.id) : alerts.length,
         requests: permissions.has("admission_requests.manage")
@@ -105,6 +122,17 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
       ),
       meta: `Alerta abierta desde ${formatWhen(item.createdAt, now, site.timezone)}`,
       urgent: true,
+    })),
+    ...tasks.map((item) => ({
+      key: item.id,
+      href: `/pacientes/${item.residentId}?tab=tareas#tareas` as Route,
+      title: (
+        <>
+          <b className="font-semibold">{item.title}</b> ·{" "}
+          {fullName({ firstName: item.firstName, lastName: item.lastName })}
+        </>
+      ),
+      meta: item.shiftName ? `Tarea del turno ${item.shiftName}` : "Tarea de hoy",
     })),
     ...(canHandover && current && canDeliverAt(current, now)
       ? [
@@ -146,13 +174,15 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
   ];
   const hidden = Math.max(overdue.length - OVERDUE_SHOWN, 0);
   const hiddenAlerts = Math.max(alertCount - alerts.length, 0);
-  const total = items.length + hidden + hiddenAlerts;
+  const hiddenTasks = Math.max(taskCount - tasks.length, 0);
+  const total = items.length + hidden + hiddenAlerts + hiddenTasks;
   const more = [
     hiddenAlerts > 0
       ? hiddenAlerts === 1
         ? "1 alerta abierta más"
         : `${hiddenAlerts} alertas abiertas más`
       : null,
+    hiddenTasks > 0 ? (hiddenTasks === 1 ? "1 tarea más" : `${hiddenTasks} tareas más`) : null,
     hidden > 0
       ? hidden === 1
         ? "1 control vencido más"

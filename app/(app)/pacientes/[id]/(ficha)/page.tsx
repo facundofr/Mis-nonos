@@ -11,6 +11,7 @@ import { listResidentDocuments } from "@/features/documents/queries";
 import { ageOn, fullName } from "@/features/residents/format";
 import { getResident, listAllergies, listContacts } from "@/features/residents/queries";
 import { listDocumentTypes } from "@/features/settings/queries";
+import { listResidentTasks, taskAssigneeOptions } from "@/features/tasks/queries";
 import { listVitalSigns } from "@/features/vitals/queries";
 import { latestValues, outOfRange } from "@/features/vitals/ranges";
 import { inTenant } from "@/lib/actions";
@@ -27,6 +28,7 @@ import { FichaTabs } from "./_components/ficha-tabs";
 import { LegajoTab } from "./_components/legajo-tab";
 import { ResidentHeader } from "./_components/resident-header";
 import { SummaryTab } from "./_components/summary-tab";
+import { TasksTab } from "./_components/tasks-tab";
 import { EVOLUTIONS_MAX, EVOLUTIONS_PAGE, TABS, type TabKey } from "./_components/tabs";
 import { VitalsTab } from "./_components/vitals-tab";
 
@@ -39,7 +41,7 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
   const query = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [permissions, { site, today }] = await Promise.all([
+  const [permissions, { site, today, shifts, current }] = await Promise.all([
     getPermissions(context),
     getSiteContext(context),
   ]);
@@ -87,6 +89,14 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
       mySpecialty:
         tab === "evoluciones" && permissions.has("care.record")
           ? await mySpecialty(tx, context.user.id)
+          : null,
+      // Tareas (B4, 0036): las vigentes y, para crear, a quién se le pueden dar.
+      tasks: tab === "tareas" ? await listResidentTasks(tx, id) : [],
+      taskAssignees:
+        tab === "tareas" &&
+        permissions.has("tasks.manage") &&
+        ["active", "hospitalized"].includes(resident.status)
+          ? await taskAssigneeOptions(tx)
           : null,
       // Los últimos controles alcanzan para el último valor de cada medida.
       vitals: tab === "controles" ? await listVitalSigns(tx, { residentId: id, limit: 50 }) : [],
@@ -188,6 +198,28 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
           }}
           now={now}
           timeZone={site.timezone}
+        />
+      ) : null}
+
+      {tab === "tareas" ? (
+        <TasksTab
+          residentId={id}
+          tasks={data.tasks}
+          notice={typeof query.tarea === "string" ? query.tarea : null}
+          today={today}
+          current={current ? { shiftId: current.shift.id, shiftDate: current.shiftDate } : null}
+          timeZone={site.timezone}
+          currentUserId={context.user.id}
+          canManage={permissions.has("tasks.manage")}
+          canCancelAny={permissions.has("care.manage")}
+          form={
+            data.taskAssignees
+              ? {
+                  ...data.taskAssignees,
+                  shifts: shifts.map((shift) => ({ id: shift.id, name: shift.name })),
+                }
+              : null
+          }
         />
       ) : null}
 

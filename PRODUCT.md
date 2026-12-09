@@ -70,11 +70,12 @@ y con el piloto, no se supone.
   alertas por reglas (baja de peso, emergencias repetidas y controles fuera
   de rango) para Master y Administración (0034), equipo tratante por
   paciente y ronda del Profesional con sus pacientes asignados (0035),
+  tareas con responsable, turno y repetición (0036),
   avisos dentro de la app y por email, registro de cambios y guía de uso.
 - Se quitaron el abono, las novedades y la sección Enfermería (decisión
   0024). El traspaso de turno está oculto y no abre ni por URL (0023 y
   0028).
-- Los módulos futuros (tareas, medicación, historia clínica, portal de
+- Los módulos futuros (medicación, historia clínica, portal de
   familias…) no aparecen en la interfaz hasta que funcionen.
 - Cada pantalla tiene estados de carga, error, vacío y éxito.
 - Multi-residencia con datos aislados por residencia; la landing pública

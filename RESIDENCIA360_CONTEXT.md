@@ -3426,7 +3426,7 @@ este checklist al cerrar cada tarea.
 
 ### F2 — Seguimiento del cuidado
 
--   [ ] F2-TAR-01 Tareas con responsable, vencimiento y recurrencia.
+-   [x] F2-TAR-01 Tareas con responsable, vencimiento y recurrencia. (09/12/2026, PR #30; responsable persona o rol, turno opcional, una vez, diaria o semanal, en «Tareas del turno» y en la ficha; sin avisos de vencimiento, 0036)
 -   [ ] F2-INC-01 Incidencias con tipos configurables.
 -   [x] F2-INC-02 "Registrar emergencia" desde la ficha (registro de emergencias, 0017).
 -   [ ] F2-NOV-01 Conversión de novedades en tareas/incidencias.

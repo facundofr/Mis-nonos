@@ -19,6 +19,7 @@ const addedAfterRoles = [
   "0048_permiso_exportar_evoluciones.sql",
   "0053_permiso_indicadores.sql",
   "0055_signos_vitales_permisos.sql",
+  "0061_tareas_permisos.sql",
 ];
 const catalogMigrations = [
   "0005_permissions_matrix.sql",
@@ -66,7 +67,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
       .map(([, permission, role]) => `${permission}:${role}`);
     const expected = rolePermissionPairs().map((pair) => `${pair.permission}:${pair.role}`);
     expect(pairs.sort()).toEqual(expected.sort());
-    expect(expected).toHaveLength(75);
+    expect(expected).toHaveLength(82);
   });
 
   it("Master tiene todo, incluido el registro completo de cambios", () => {
@@ -91,7 +92,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     expect(profesional).not.toContain("contacts.manage");
     expect(profesional).not.toContain("users.manage");
     expect(profesional).not.toContain("attendance.read");
-    expect(profesional).toHaveLength(13);
+    expect(profesional).toHaveLength(15);
   });
 
   it("evoluciones: Profesional lee y escribe; anula todo solo quien gestiona (0026)", () => {
@@ -133,7 +134,22 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     );
   });
 
-  it("Asistente solo ve a los pacientes y ficha", () => {
+  it("las tareas: crean y cancelan los que cargan el cuidado; las marcan todos (B4, 0036)", () => {
+    expect(PERMISSIONS["tasks.manage"].module).toBe("care");
+    expect(PERMISSIONS["tasks.complete"].module).toBe("care");
+    expect([...PERMISSIONS["tasks.manage"].roles].sort()).toEqual(
+      [...PERMISSIONS["care.record"].roles].sort(),
+    );
+    expect([...PERMISSIONS["tasks.complete"].roles].sort()).toEqual([
+      "admin",
+      "asistente",
+      "master",
+      "profesional",
+    ]);
+    expect(permissionsOfRole("asistente")).not.toContain("tasks.manage");
+  });
+
+  it("Asistente ve a los pacientes, ficha y marca sus tareas", () => {
     expect(permissionsOfRole("asistente")).toEqual(
       [
         "attendance.record",
@@ -141,6 +157,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
         "emergency.view",
         "residents.read",
         "staff.read",
+        "tasks.complete",
       ].sort(),
     );
   });

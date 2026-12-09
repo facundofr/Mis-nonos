@@ -79,6 +79,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "care_alert.resolved": "Marcó una alerta del cuidado como revisada",
   "care_team.assigned": "Sumó a un profesional al equipo tratante",
   "care_team.removed": "Quitó a un profesional del equipo tratante",
+  "task.created": "Creó una tarea",
+  "task.completed": "Marcó una tarea como hecha",
+  "task.cancelled": "Canceló una tarea",
   "emergency.recorded": "Registró una emergencia",
   "emergency.closed": "Cerró una emergencia",
 };

@@ -20,6 +20,7 @@ const RESIDENT_RELATED_ENTITIES = [
   "vital_sign",
   "care_alert",
   "care_team",
+  "task",
 ];
 
 export interface ActivityItem {
