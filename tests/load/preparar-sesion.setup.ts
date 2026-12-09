@@ -19,7 +19,8 @@ test("prepara una residencia ficticia y una sesión para la prueba de carga", as
   baseURL,
 }) => {
   const out = process.env.CARGA_SESION;
-  if (!out) throw new Error("Falta CARGA_SESION: la ruta, fuera del repo, donde guardar la sesión.");
+  if (!out)
+    throw new Error("Falta CARGA_SESION: la ruta, fuera del repo, donde guardar la sesión.");
   if (!baseURL || /mis-nonos\.facundofr\.com/.test(baseURL)) {
     throw new Error("La prueba de carga se prepara solo contra staging o desarrollo.");
   }

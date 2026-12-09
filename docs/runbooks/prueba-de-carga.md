@@ -21,12 +21,12 @@ correr si la URL es la de producción.
 
 **Umbrales** (si alguno no se cumple, k6 termina con error):
 
-| Medida | Umbral |
-|---|---|
-| Pedidos fallidos | menos del 1 % |
-| Verificaciones (respuesta 200, sin redirigir a `/ingresar`) | más del 99 % |
-| Pantallas, p95 | menos de 1,5 s |
-| `/api/ready`, p95 | menos de 300 ms |
+| Medida                                                      | Umbral          |
+| ----------------------------------------------------------- | --------------- |
+| Pedidos fallidos                                            | menos del 1 %   |
+| Verificaciones (respuesta 200, sin redirigir a `/ingresar`) | más del 99 %    |
+| Pantallas, p95                                              | menos de 1,5 s  |
+| `/api/ready`, p95                                           | menos de 300 ms |
 
 ## Cómo se corre
 
@@ -62,9 +62,9 @@ para ver la memoria y la CPU de la app, del worker y de Postgres.
 Anotar cada corrida: fecha, commit, personas, p95 por pantalla, errores y
 el pico de memoria y CPU.
 
-| Fecha | Commit | Personas | Pedidos | Fallidos | p95 pantallas | p95 `/api/ready` | Pico app (memoria / CPU) | Resultado |
-|---|---|---|---|---|---|---|---|---|
-| 09/12/2026 | 1984bc3 (R2) | 10, después 20 | 1.908 | 0 % | 1,36 s (máximo 5,05 s) | 509 ms ✗ | 274 MiB de 512 / al tope de su medio núcleo | Pantallas y errores dentro del umbral; `/api/ready` lo supera (ver abajo) |
+| Fecha      | Commit       | Personas       | Pedidos | Fallidos | p95 pantallas          | p95 `/api/ready` | Pico app (memoria / CPU)                    | Resultado                                                                 |
+| ---------- | ------------ | -------------- | ------- | -------- | ---------------------- | ---------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
+| 09/12/2026 | 1984bc3 (R2) | 10, después 20 | 1.908   | 0 %      | 1,36 s (máximo 5,05 s) | 509 ms ✗         | 274 MiB de 512 / al tope de su medio núcleo | Pantallas y errores dentro del umbral; `/api/ready` lo supera (ver abajo) |
 
 ### Lectura de la corrida del 09/12
 
