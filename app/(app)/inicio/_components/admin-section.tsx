@@ -8,6 +8,16 @@ import { MissingDocumentsCard } from "./missing-documents-card";
 import { RecentActivityCard } from "./recent-activity-card";
 import { SummaryLink } from "./summary-link";
 
+/** Si el rol ve algo de este bloque (si no, Inicio ni lo espera). */
+export function hasAdminSection(permissions: HomeContext["permissions"]): boolean {
+  return (
+    permissions.has("admission_requests.manage") ||
+    permissions.has("documents.files") ||
+    permissions.has("admissions.manage") ||
+    permissions.has("audit.read_all")
+  );
+}
+
 /**
  * Lo de Administración, al final de Inicio: las solicitudes abiertas (si hay
  * nuevas, ya están arriba, en "Tareas del turno"), los legajos incompletos y

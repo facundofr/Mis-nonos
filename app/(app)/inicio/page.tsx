@@ -15,7 +15,7 @@ import { getSiteContext } from "@/lib/site/server";
 import { formatDateKey } from "@/lib/time/format";
 import { startOfLocalWeek } from "@/lib/time/zoned";
 
-import { AdminSection } from "./_components/admin-section";
+import { AdminSection, hasAdminSection } from "./_components/admin-section";
 import { Agenda } from "./_components/agenda-card";
 import { EmergencyCard } from "./_components/emergency-card";
 import type { HomeContext } from "./_components/home-context";
@@ -169,9 +169,11 @@ export default async function HomePage() {
         </div>
       </div>
 
-      <Suspense fallback={<CardSkeleton rows={2} />}>
-        <AdminSection home={home} />
-      </Suspense>
+      {hasAdminSection(permissions) ? (
+        <Suspense fallback={<CardSkeleton rows={2} />}>
+          <AdminSection home={home} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
