@@ -24,6 +24,7 @@ export type NavIcon =
   | "users"
   | "settings"
   | "audit"
+  | "reports"
   | "more";
 
 /**
@@ -147,6 +148,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: "requests",
     section: "gestion",
     anyOf: ["admission_requests.manage"],
+    mobile: "more",
+  },
+  // Indicadores del mes para la dirección (B5, docs/decisions/0031).
+  {
+    key: "indicadores",
+    label: "Indicadores",
+    href: "/indicadores",
+    icon: "reports",
+    section: "gestion",
+    anyOf: ["reports.read"],
     mobile: "more",
   },
   {

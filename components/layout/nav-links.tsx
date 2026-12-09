@@ -2,6 +2,7 @@
 
 import {
   ArrowRightLeft,
+  ChartColumn,
   ChevronRight,
   Inbox,
   History,
@@ -40,6 +41,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   users: ShieldCheck,
   settings: Settings,
   audit: History,
+  reports: ChartColumn,
   more: Menu,
 };
 

@@ -2,7 +2,7 @@ import { ChevronRight, Lightbulb, LogOut, QrCode } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { groupNavItems, visibleNavItems, type NavItem } from "@/components/layout/nav-items";
+import { groupNavItems, visibleNavItems } from "@/components/layout/nav-items";
 import { PendingHint } from "@/components/layout/pending-hint";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { recentRecords } from "@/features/attendance/queries";
@@ -19,21 +19,6 @@ import { resetOnboardingAction } from "../guia/actions";
 
 export const metadata: Metadata = { title: "Más" };
 
-/*
- * Indicadores del mes (B5, docs/decisions/0031): por ahora se suma acá, en
- * "Más", y no en NAV_ITEMS (components/layout/nav-items.ts). Para que
- * aparezca también en el menú lateral de escritorio, se mueve a NAV_ITEMS.
- */
-const INDICATORS_ITEM: NavItem = {
-  key: "indicadores",
-  label: "Indicadores",
-  href: "/indicadores",
-  icon: "audit",
-  section: "gestion",
-  anyOf: ["reports.read"],
-  mobile: "more",
-};
-
 /** Más (diseño MovilMas): perfil, secciones según el rol, apariencia y salir. */
 export default async function MorePage() {
   const context = await requireAppContext();
@@ -44,10 +29,9 @@ export default async function MorePage() {
       )
     : [];
   const now = new Date();
-  const groups = groupNavItems([
-    ...visibleNavItems(permissions).filter((item) => item.mobile === "more"),
-    ...(permissions.has("reports.read") ? [INDICATORS_ITEM] : []),
-  ]);
+  const groups = groupNavItems(
+    visibleNavItems(permissions).filter((item) => item.mobile === "more"),
+  );
 
   return (
     <div className="flex flex-col gap-5">
