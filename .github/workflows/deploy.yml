@@ -62,5 +62,8 @@ jobs:
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ${{ steps.meta.outputs.image }}
         run: |
+          # Base de vulnerabilidades: el mirror de Google y, si falla (por ejemplo,
+          # por cuota agotada), la de GHCR.
           docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD aquasec/trivy:0.76.1 \
-            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$IMAGE"
+            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress \
+            --db-repository mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2 "$IMAGE"

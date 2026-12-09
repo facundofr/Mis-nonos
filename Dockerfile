@@ -52,6 +52,8 @@ RUN apt-get update \
 # "node" (sin privilegios). Solo puede escribir en las fotos y en la caché.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# Archivos públicos (íconos de la app instalable): standalone no los copia.
+COPY --from=build /app/public ./public
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/db/migrations ./db/migrations
 RUN mkdir -p /data/storage /app/.next/cache \

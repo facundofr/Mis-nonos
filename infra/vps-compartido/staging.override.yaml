@@ -5,7 +5,11 @@
 # por un túnel SSH a 127.0.0.1:3401.
 #
 # Extras que producción no tiene:
-#   - mailpit: recibe todos los emails (nada sale a internet);
+#   - mailpit: recibe todos los emails (nada sale a internet). Atiende
+#     STARTTLS con un certificado de prueba (lo crea `staging.sh preparar` en
+#     la carpeta de secretos), porque en producción la app no manda emails
+#     sin cifrar: así staging prueba el mismo camino que producción. La app y
+#     el worker confían en ese certificado con NODE_EXTRA_CA_CERTS;
 #   - s3: SeaweedFS como almacenamiento compatible con S3, para probar de
 #     punta a punta las copias externas (WAL-G y restic) antes de activarlas
 #     en producción con un bucket real (D1 y D3 de la auditoría);
@@ -19,10 +23,18 @@ services:
       - "127.0.0.1:3401:3000"
     mem_limit: 512m
     cpus: 0.5
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/mailpit.pem
+    volumes:
+      - ${SECRETS_DIR}/mailpit-tls/cert.pem:/certs/mailpit.pem:ro
 
   worker:
     mem_limit: 256m
     cpus: 0.25
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/mailpit.pem
+    volumes:
+      - ${SECRETS_DIR}/mailpit-tls/cert.pem:/certs/mailpit.pem:ro
 
   migrate:
     mem_limit: 384m
@@ -46,6 +58,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8026:8025"
+    environment:
+      MP_SMTP_TLS_CERT: /certs/cert.pem
+      MP_SMTP_TLS_KEY: /certs/key.pem
+    volumes:
+      - ${SECRETS_DIR}/mailpit-tls:/certs:ro
     mem_limit: 96m
     cpus: 0.25
     logging:

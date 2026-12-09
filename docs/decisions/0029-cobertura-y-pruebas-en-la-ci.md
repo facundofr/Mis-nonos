@@ -13,9 +13,13 @@
    `.github/workflows/ci.yml`, después de `checks`.
    - PostgreSQL 18 y Mailpit salen de `infra/compose/dev.yaml`: los service
      containers de GitHub no pueden montar `db/init` (los roles de 10.13).
-   - La app corre compilada y en modo producción (`next build` y
-     `next start`), con el Chromium de Playwright. El worker corre compilado
-     al lado, porque los avisos de emergencia los crea él.
+   - La app, el worker (que crea los avisos de emergencia) y las
+     migraciones corren desde la imagen de producción (`docker build` del
+     `Dockerfile`), con el Chromium de Playwright. Al principio corrían con
+     `next start`, pero dos bugs que solo tenía la imagen pasaron la CI y los
+     encontró staging (#27: la redirección de los avisos a la dirección
+     interna del contenedor; #28: `public/` fuera de la imagen). Playwright no
+     levanta la app cuando recibe `E2E_EXTERNAL_SERVER`.
    - En producción la app no acepta SMTP sin cifrar (`lib/email/config.ts`).
      Por eso, en la CI Mailpit atiende STARTTLS con un certificado de prueba
      que genera el job (`tests/e2e/ci/mailpit-starttls.yaml`), y Node confía
