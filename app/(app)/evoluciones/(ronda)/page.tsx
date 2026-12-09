@@ -24,8 +24,8 @@ import { getSiteContext } from "@/lib/site/server";
 import { formatDateKey } from "@/lib/time/format";
 import { startOfLocalWeek } from "@/lib/time/zoned";
 
-import { PageTip } from "../guia/page-tip";
-import { ClearDraft } from "./evolution-form";
+import { PageTip } from "../../guia/page-tip";
+import { ClearDraft } from "../evolution-form";
 
 export const metadata: Metadata = { title: "Evoluciones" };
 

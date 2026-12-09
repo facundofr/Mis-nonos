@@ -4,7 +4,7 @@ import type { AllergyRow, ResidentRow } from "@/features/residents/queries";
 import { COVERAGE_TYPES, MODALITIES } from "@/features/residents/schemas";
 import { formatDateKey } from "@/lib/time/format";
 
-import { AllergyForm, DiscardAllergyButton } from "../../_components/allergy-forms";
+import { AllergyForm, DiscardAllergyButton } from "../../../_components/allergy-forms";
 
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
   return (

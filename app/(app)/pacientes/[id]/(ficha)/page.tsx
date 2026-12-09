@@ -14,7 +14,7 @@ import { inTenant } from "@/lib/actions";
 import { getPermissions, requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 
-import { PageTip } from "../../guia/page-tip";
+import { PageTip } from "../../../guia/page-tip";
 import { ActivityTab } from "./_components/activity-tab";
 import { ContactsTab } from "./_components/contacts-tab";
 import { EvolutionsTab } from "./_components/evolutions-tab";

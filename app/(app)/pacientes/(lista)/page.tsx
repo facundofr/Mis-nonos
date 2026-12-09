@@ -19,7 +19,7 @@ import { inTenant } from "@/lib/actions";
 import { can, requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 import { cn } from "@/lib/utils";
-import { PageTip } from "../guia/page-tip";
+import { PageTip } from "../../guia/page-tip";
 
 export const metadata: Metadata = { title: "Pacientes" };
 
