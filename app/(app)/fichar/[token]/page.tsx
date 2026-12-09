@@ -7,8 +7,10 @@ import { buttonClassName } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { recentRecords } from "@/features/attendance/queries";
-import { isInside, sameToken, TOKEN_PATTERN } from "@/features/attendance/rules";
-import { INVALID_TOKEN_MESSAGE } from "@/features/attendance/service";
+import { getAttendanceQrKey } from "@/features/attendance/qr-key";
+import { attendanceCodeStatus, ROTATING_CODE_PATTERN } from "@/features/attendance/rotating-code";
+import { isInside } from "@/features/attendance/rules";
+import { EXPIRED_CODE_MESSAGE, INVALID_TOKEN_MESSAGE } from "@/features/attendance/service";
 import { inTenant } from "@/lib/actions";
 import { signOutAction } from "@/lib/auth/actions";
 import { requirePermission } from "@/lib/auth/authorization";
@@ -23,7 +25,8 @@ export const metadata: Metadata = { title: "Asistencia" };
  * Lo que abre el QR de la entrada (docs/decisions/0020). Abrir el enlace no
  * registra nada: hace falta tocar el botón, así una vista previa o una
  * recarga no marcan una entrada. El botón vale 5 minutos: para la salida
- * hay que volver a escanear el QR.
+ * hay que volver a escanear el QR. Con el QR de la pantalla que cambia
+ * (0030), el código vale 60 s desde que apareció en la pantalla.
  */
 export default async function AttendancePage({
   params,
@@ -32,17 +35,29 @@ export default async function AttendancePage({
   const context = await requirePermission("attendance.record");
   const [{ token }, { listo }] = await Promise.all([params, searchParams]);
   const { site } = await getSiteContext(context);
-  const valid = TOKEN_PATTERN.test(token) && sameToken(site.attendanceToken, token);
   const firstName = context.user.name.split(" ")[0] || context.user.name;
   const now = new Date();
+  const rotating = site.attendanceQrMode === "rotating";
+  const status = attendanceCodeStatus(site, token, {
+    key: ROTATING_CODE_PATTERN.test(token) ? getAttendanceQrKey() : null,
+    now,
+  });
+  const done = listo === "entrada" || listo === "salida" ? listo : null;
 
-  if (!valid) {
+  // Recién registrado, el código pudo vencer al volver: se muestra el resultado igual.
+  if (status === "invalid" || (status === "expired" && !done)) {
     return (
       <div className="mx-auto flex w-full max-w-md flex-col gap-5">
         <h1 className="text-2xl font-semibold tracking-tight">Asistencia</h1>
         <Notice tone="error">
-          <p className="font-semibold">{INVALID_TOKEN_MESSAGE}</p>
-          <p>Administración lo cambió. Escaneá el QR que está pegado en la entrada.</p>
+          <p className="font-semibold">
+            {status === "expired" ? EXPIRED_CODE_MESSAGE : INVALID_TOKEN_MESSAGE}
+          </p>
+          <p>
+            {rotating
+              ? "Escaneá el QR de la pantalla de la entrada: cambia cada 30 segundos y vale un minuto."
+              : "Administración lo cambió. Escaneá el QR que está pegado en la entrada."}
+          </p>
         </Notice>
         <Link href="/inicio" className={buttonClassName({ variant: "outline" })}>
           Ir al inicio
@@ -56,7 +71,6 @@ export default async function AttendancePage({
   );
   const last = records[0] ?? null;
   const inside = isInside(last, now);
-  const done = listo === "entrada" || listo === "salida" ? listo : null;
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5">

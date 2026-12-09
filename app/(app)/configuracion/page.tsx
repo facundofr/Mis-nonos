@@ -68,7 +68,10 @@ export default async function SettingsPage() {
     {
       href: "/configuracion/asistencia" as Route,
       title: "Asistencia con QR",
-      summary: "El QR de la entrada para registrar la llegada y la salida del personal",
+      summary:
+        site.attendanceQrMode === "rotating"
+          ? "QR en una pantalla de la entrada, que cambia cada 30 segundos"
+          : "QR impreso en la entrada para registrar la llegada y la salida del personal",
     },
     {
       href: "/configuracion/documentos",

@@ -13,6 +13,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "attendance.in": "Registró su entrada",
   "attendance.out": "Registró su salida",
   "attendance.token_rotated": "Cambió el código QR de asistencia",
+  "attendance.qr_mode_changed": "Cambió cómo se ficha (QR impreso o en pantalla)",
   "invitation.created": "Invitó a una persona",
   "invitation.accepted": "Aceptó la invitación",
   "invitation.revoked": "Anuló una invitación",
@@ -139,6 +140,7 @@ const FIELD_LABELS: Record<string, string> = {
   usualShiftId: "Turno habitual",
   specialtyId: "Especialidad",
   text: "Frase",
+  attendanceQrMode: "QR de fichaje",
 };
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {
@@ -147,6 +149,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   coverageType: COVERAGE_TYPES,
   dischargeReason: DISCHARGE_REASONS,
   kind: PROFESSIONAL_KINDS,
+  attendanceQrMode: { printed: "QR impreso", rotating: "QR en pantalla que cambia" },
   roleKey: {
     // Roles anteriores a docs/decisions/0021, para el historial viejo.
     direccion: "Dirección",

@@ -5,6 +5,7 @@ import {
   CircleX,
   MonitorSmartphone,
   Printer,
+  QrCode,
   Radio,
 } from "lucide-react";
 import type { Metadata, Route } from "next";
@@ -75,8 +76,17 @@ export default async function AttendanceBoardPage() {
                 href="/configuracion/asistencia"
                 className={buttonClassName({ size: "md", variant: "outline" })}
               >
-                <Printer aria-hidden="true" className="size-4" />
-                Imprimir o cambiar el QR
+                {site.attendanceQrMode === "rotating" ? (
+                  <>
+                    <QrCode aria-hidden="true" className="size-4" />
+                    Cambiar el QR
+                  </>
+                ) : (
+                  <>
+                    <Printer aria-hidden="true" className="size-4" />
+                    Imprimir o cambiar el QR
+                  </>
+                )}
               </Link>
             ) : null}
           </>

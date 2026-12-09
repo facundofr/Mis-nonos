@@ -62,3 +62,11 @@ con una sección propia y el QR fijo en una pantalla.
    botón vale 5 minutos desde que se abrió la pantalla del QR. No sirve
    dejarla abierta desde la entrada para marcar la salida.
 4. La pestaña «En la residencia» de Personal pasa a Fichaje.
+
+## Actualización (09/12/2026): QR que cambia
+
+Se agregó el paso previsto en «Riesgos»: cada sede puede elegir en
+Configuración un QR en la pantalla de la entrada que cambia cada 30 s y
+vale 60 s, en lugar del impreso (que sigue por defecto). La pantalla ahora
+consulta la base, con una función del rol sin login, para saber el modo.
+Ver `docs/decisions/0030-qr-de-fichaje-que-cambia.md`.
