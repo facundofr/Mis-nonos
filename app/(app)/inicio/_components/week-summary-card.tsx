@@ -44,7 +44,7 @@ export function WeekSummaryCard({
       <CardHeader
         id="evoluciones-semana"
         title="Evoluciones de la semana"
-        description={`${weekLabel} · ${summary.residents} pacientes en la residencia.`}
+        description={`${weekLabel} · ${summary.residents} ${summary.residents === 1 ? "paciente" : "pacientes"} en la residencia.`}
       />
       {summary.rows.length === 0 ? (
         <p className="px-5 py-4 text-sm text-muted-foreground">
