@@ -73,10 +73,13 @@ jobs:
       - name: Compilación de la app, el worker y las herramientas
         run: corepack pnpm build && corepack pnpm worker:build && corepack pnpm tools:build
 
-  # Pruebas de punta a punta (Playwright) contra la app compilada en modo
-  # producción (next build + next start), PostgreSQL 18 y Mailpit. Postgres y
-  # Mailpit salen del compose de desarrollo: los service containers de GitHub
-  # no pueden montar db/init (los roles de la sección 10.13).
+  # Pruebas de punta a punta (Playwright) contra la IMAGEN de la app, la misma
+  # que corre en el VPS (app, worker y migraciones), con PostgreSQL 18 y
+  # Mailpit. Así se ven los problemas que solo tiene la imagen (standalone,
+  # public/, la dirección interna del contenedor): con next start no
+  # aparecían (#27 y #28). Postgres y Mailpit salen del compose de desarrollo:
+  # los service containers de GitHub no pueden montar db/init (los roles de
+  # la sección 10.13).
   e2e:
     name: Pruebas de punta a punta
     needs: checks
@@ -121,21 +124,40 @@ jobs:
           echo "NODE_EXTRA_CA_CERTS=$dir/cert.pem" >> "$GITHUB_ENV"
       - name: PostgreSQL 18 y Mailpit
         run: docker compose -f infra/compose/dev.yaml -f tests/e2e/ci/mailpit-starttls.yaml up -d --wait
+      - name: Imagen de la app
+        run: docker build -t residencia360:e2e .
+      # Con la herramienta de la imagen, como el servicio migrate del VPS
+      # (infra/compose/production.yaml).
       - name: Migraciones
-        run: corepack pnpm db:migrate
+        run: |
+          docker run --rm --network host -e DATABASE_URL_OWNER residencia360:e2e \
+            node --enable-source-maps dist/tools/migrate.cjs
       - name: Chromium de Playwright
         run: corepack pnpm exec playwright install --with-deps chromium
-      - name: Compilación de la app y el worker
-        run: corepack pnpm build && corepack pnpm worker:build
-      # El worker crea los avisos a partir de los eventos de la app
-      # (emergencia.spec.ts). Corre compilado y en modo producción, como en el
-      # VPS, hasta que termina el job.
-      - name: Worker en segundo plano
+      # La app y el worker (que crea los avisos de emergencia.spec.ts) corren
+      # desde la imagen, en la red del runner: llegan a PostgreSQL y Mailpit en
+      # localhost, y la app atiende en localhost:3000. Las fotos van a un
+      # volumen con los permisos de la imagen.
+      - name: App y worker desde la imagen
         run: |
-          NODE_ENV=production nohup node --enable-source-maps dist/worker/index.cjs \
-            > "$RUNNER_TEMP/worker.log" 2>&1 &
-      # Playwright levanta next start (playwright.config.ts, con CI=true).
+          comunes=(--network host -v r360-e2e-storage:/data/storage
+            -v "$E2E_SMTP_TLS_DIR:$E2E_SMTP_TLS_DIR:ro"
+            -e APP_URL -e LOG_LEVEL -e DATABASE_URL -e DATABASE_URL_WORKER
+            -e BETTER_AUTH_SECRET -e SMTP_HOST -e SMTP_PORT -e SMTP_SECURITY
+            -e EMAIL_FROM -e NODE_EXTRA_CA_CERTS)
+          docker run -d --name r360-app "${comunes[@]}" residencia360:e2e
+          docker run -d --name r360-worker "${comunes[@]}" residencia360:e2e \
+            node --enable-source-maps dist/worker/index.cjs
+          for _ in $(seq 60); do
+            curl -fsS http://localhost:3000/api/ready > /dev/null && exit 0
+            sleep 2
+          done
+          docker logs --tail 100 r360-app
+          exit 1
+      # E2E_EXTERNAL_SERVER: Playwright usa la app que ya está corriendo.
       - name: Pruebas de punta a punta
+        env:
+          E2E_EXTERNAL_SERVER: "1"
         run: corepack pnpm test:e2e
       - name: Reporte y trazas de Playwright
         if: ${{ failure() }}
@@ -147,10 +169,11 @@ jobs:
             test-results/
           retention-days: 7
           if-no-files-found: ignore
-      - name: Logs del worker, PostgreSQL y Mailpit
+      - name: Logs de la app, el worker, PostgreSQL y Mailpit
         if: ${{ failure() }}
         run: |
-          tail -n 200 "$RUNNER_TEMP/worker.log" || true
+          docker logs --tail 200 r360-app || true
+          docker logs --tail 200 r360-worker || true
           docker compose -f infra/compose/dev.yaml logs --no-color --tail 200
 
   image:
