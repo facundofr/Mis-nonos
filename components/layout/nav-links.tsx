@@ -24,6 +24,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 import { groupNavItems, NAV_SECTIONS, type NavIcon, type NavItem } from "./nav-items";
+import { PendingHint } from "./pending-hint";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
@@ -84,6 +85,7 @@ export function SidebarLinks({ items }: { items: NavItem[] }) {
                   >
                     <Icon aria-hidden="true" className="size-[18px] shrink-0" />
                     {item.label}
+                    <PendingHint className="ml-auto" />
                   </Link>
                 </li>
               );
@@ -149,11 +151,12 @@ export function TabBarLinks({ items }: { items: NavItem[] }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-[60px] w-full flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium text-muted-foreground",
+                "relative flex h-[60px] w-full flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium text-muted-foreground",
                 "focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none",
                 active && "font-semibold text-primary-ink",
               )}
             >
+              <PendingHint variant="bar" />
               <Icon aria-hidden="true" className="size-6" />
               {item.tabLabel ?? item.label}
             </Link>

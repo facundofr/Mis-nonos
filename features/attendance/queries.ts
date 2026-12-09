@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import { roleLabel } from "@/lib/auth/role-label";
@@ -95,6 +95,49 @@ export async function presentNow(
     .where(eq(last.kind, "in"))
     .orderBy(last.occurredAt);
   return rows.map((row) => ({ ...row, enteredAt: new Date(row.enteredAt) }));
+}
+
+/**
+ * Cuántos están en la residencia, con el mismo criterio que presentNow, sin
+ * traer la lista (Inicio).
+ */
+export async function countPresentNow(
+  tx: Transaction,
+  siteId: string,
+  now = new Date(),
+): Promise<number> {
+  const since = new Date(now.getTime() - OPEN_ENTRY_MAX_MS);
+  const last = tx
+    .selectDistinctOn([schema.attendanceRecords.userId], {
+      userId: schema.attendanceRecords.userId,
+      kind: schema.attendanceRecords.kind,
+    })
+    .from(schema.attendanceRecords)
+    .where(
+      and(
+        eq(schema.attendanceRecords.siteId, siteId),
+        sql`${schema.attendanceRecords.occurredAt} > ${since.toISOString()}`,
+      ),
+    )
+    .orderBy(
+      schema.attendanceRecords.userId,
+      desc(schema.attendanceRecords.occurredAt),
+      desc(schema.attendanceRecords.id),
+    )
+    .as("last");
+  const [row] = await tx
+    .select({ total: count() })
+    .from(last)
+    .innerJoin(
+      schema.organizationMemberships,
+      and(
+        eq(schema.organizationMemberships.userId, last.userId),
+        eq(schema.organizationMemberships.organizationId, sql`(select app.current_org_id())`),
+        eq(schema.organizationMemberships.status, "active"),
+      ),
+    )
+    .where(eq(last.kind, "in"));
+  return row?.total ?? 0;
 }
 
 export interface BoardRow {

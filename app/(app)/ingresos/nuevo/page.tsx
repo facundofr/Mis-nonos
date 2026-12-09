@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 
-import { ResidentDataForm } from "../../pacientes/resident-forms";
+import { ResidentDataForm } from "../../pacientes/_components/resident-data-form";
 import { startAdmissionAction } from "../actions";
 
 export const metadata: Metadata = { title: "Nuevo ingreso" };

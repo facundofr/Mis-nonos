@@ -493,6 +493,32 @@ export function roundProgress(rows: readonly RoundRow[]): { done: number; total:
   return { done: inHouse.filter((row) => row.doneThisWeek).length, total: inHouse.length };
 }
 
+/**
+ * Lo mismo que roundProgress(weeklyRound(…)) contado en la base, sin traer
+ * la lista (Inicio): los pacientes en la residencia y cuántos tienen una
+ * atención vigente de la especialidad desde el lunes.
+ */
+export async function countRoundProgress(
+  tx: Transaction,
+  options: { siteId: string; specialtyId: string; weekStart: Date },
+): Promise<{ done: number; total: number }> {
+  const [row] = await tx
+    .select({
+      total: count(),
+      done: sql<number>`count(*) filter (where exists (
+        select 1 from care_encounters e
+        where e.resident_id = residents.id
+          and e.site_id = ${options.siteId}
+          and e.specialty_id = ${options.specialtyId}
+          and e.voided_at is null
+          and e.occurred_at >= ${options.weekStart.toISOString()}::timestamptz
+      ))::int`,
+    })
+    .from(schema.residents)
+    .where(and(eq(schema.residents.siteId, options.siteId), eq(schema.residents.status, "active")));
+  return { done: row?.done ?? 0, total: row?.total ?? 0 };
+}
+
 export interface SpecialtyWeekRow {
   specialtyId: string;
   name: string;

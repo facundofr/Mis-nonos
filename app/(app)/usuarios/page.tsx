@@ -13,7 +13,7 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { SYSTEM_ROLES } from "@/lib/auth/policy";
 import { formatDateTime } from "@/lib/time/format";
 
-import { InvitationActions } from "./user-forms";
+import { InvitationActions } from "./_components/invitation-actions";
 import { PageTip } from "../guia/page-tip";
 
 export const metadata: Metadata = { title: "Usuarios y roles" };

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql, type SQL } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import { canReceiveEmail } from "@/lib/auth/identifiers";
@@ -93,6 +93,15 @@ export async function listMembers(tx: Transaction): Promise<MemberRow[]> {
     asc(schema.users.name),
   );
   return rows.map(toMember);
+}
+
+/** Cuántas personas activas tiene la residencia (Inicio), sin traer la lista. */
+export async function countActiveMembers(tx: Transaction): Promise<number> {
+  const [row] = await tx
+    .select({ total: count() })
+    .from(schema.organizationMemberships)
+    .where(and(inCurrentOrganization, eq(schema.organizationMemberships.status, "active")));
+  return row?.total ?? 0;
 }
 
 export async function getMember(tx: Transaction, membershipId: string): Promise<MemberRow | null> {
