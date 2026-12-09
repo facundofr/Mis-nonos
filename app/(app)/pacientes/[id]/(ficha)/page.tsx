@@ -10,9 +10,12 @@ import { listResidentDocuments } from "@/features/documents/queries";
 import { ageOn, fullName } from "@/features/residents/format";
 import { getResident, listAllergies, listContacts } from "@/features/residents/queries";
 import { listDocumentTypes } from "@/features/settings/queries";
+import { listVitalSigns } from "@/features/vitals/queries";
+import { latestValues, outOfRange } from "@/features/vitals/ranges";
 import { inTenant } from "@/lib/actions";
 import { getPermissions, requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
+import { localDateKey, toLocal } from "@/lib/time/zoned";
 
 import { PageTip } from "../../../guia/page-tip";
 import { ActivityTab } from "./_components/activity-tab";
@@ -23,6 +26,7 @@ import { LegajoTab } from "./_components/legajo-tab";
 import { ResidentHeader } from "./_components/resident-header";
 import { SummaryTab } from "./_components/summary-tab";
 import { EVOLUTIONS_MAX, EVOLUTIONS_PAGE, TABS, type TabKey } from "./_components/tabs";
+import { VitalsTab } from "./_components/vitals-tab";
 
 export const metadata: Metadata = { title: "Ficha del paciente" };
 
@@ -74,6 +78,8 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
         tab === "evoluciones" && permissions.has("care.record")
           ? await mySpecialty(tx, context.user.id)
           : null,
+      // Los últimos controles alcanzan para el último valor de cada medida.
+      vitals: tab === "controles" ? await listVitalSigns(tx, { residentId: id, limit: 50 }) : [],
     };
   });
   if (!data) notFound();
@@ -93,6 +99,10 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
   const canContacts = permissions.has("contacts.manage");
   const canStatus = permissions.has("residents.status") || permissions.has("residents.discharge");
   const discharged = resident.status === "discharged";
+  const inCare = ["active", "hospitalized"].includes(resident.status);
+  const now = new Date();
+  const local = toLocal(now, site.timezone);
+  const savedVital = query.cargado ? data.vitals.find((row) => row.id === query.cargado) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -140,11 +150,24 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
           specialties={evolutionSpecialties}
           specialtyId={specialtyFilter.success ? specialtyFilter.data : null}
           limit={evolutionsLimit}
-          canEvolve={
-            Boolean(data.mySpecialty) && ["active", "hospitalized"].includes(resident.status)
-          }
+          canEvolve={Boolean(data.mySpecialty) && inCare}
           timeZone={site.timezone}
           pdfMonthToday={permissions.has("care.export") ? today : null}
+        />
+      ) : null}
+
+      {tab === "controles" ? (
+        <VitalsTab
+          residentId={id}
+          latest={latestValues(data.vitals)}
+          saved={savedVital ? outOfRange(savedVital) : null}
+          canRecord={permissions.has("vitals.record") && inCare}
+          defaults={{
+            date: localDateKey(local),
+            time: `${String(local.hour).padStart(2, "0")}:${String(local.minute).padStart(2, "0")}`,
+          }}
+          now={now}
+          timeZone={site.timezone}
         />
       ) : null}
 

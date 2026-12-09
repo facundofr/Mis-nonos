@@ -15,7 +15,11 @@ import {
 // los permisos que llegan después suman sus pares en su propia migración.
 const read = (file: string) =>
   readFileSync(path.resolve(__dirname, "../../db/migrations", file), "utf8");
-const addedAfterRoles = ["0048_permiso_exportar_evoluciones.sql", "0053_permiso_indicadores.sql"];
+const addedAfterRoles = [
+  "0048_permiso_exportar_evoluciones.sql",
+  "0053_permiso_indicadores.sql",
+  "0055_signos_vitales_permisos.sql",
+];
 const catalogMigrations = [
   "0005_permissions_matrix.sql",
   "0035_care_grants.sql",
@@ -62,7 +66,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
       .map(([, permission, role]) => `${permission}:${role}`);
     const expected = rolePermissionPairs().map((pair) => `${pair.permission}:${pair.role}`);
     expect(pairs.sort()).toEqual(expected.sort());
-    expect(expected).toHaveLength(69);
+    expect(expected).toHaveLength(75);
   });
 
   it("Master tiene todo, incluido el registro completo de cambios", () => {
@@ -87,7 +91,7 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     expect(profesional).not.toContain("contacts.manage");
     expect(profesional).not.toContain("users.manage");
     expect(profesional).not.toContain("attendance.read");
-    expect(profesional).toHaveLength(11);
+    expect(profesional).toHaveLength(13);
   });
 
   it("evoluciones: Profesional lee y escribe; anula todo solo quien gestiona (0026)", () => {
@@ -114,6 +118,19 @@ describe("matriz de permisos (docs/decisions/0021)", () => {
     expect(permissionsOfRole("admin")).toContain("reports.read");
     expect(permissionsOfRole("profesional")).not.toContain("reports.read");
     expect(permissionsOfRole("asistente")).not.toContain("reports.read");
+  });
+
+  it("los controles van con care.read y care.record: sin Asistente (B2, 0033)", () => {
+    for (const key of ["vitals.read", "vitals.record"] as const) {
+      expect(PERMISSIONS[key].module).toBe("care");
+      expect([...PERMISSIONS[key].roles].sort()).toEqual(
+        [...PERMISSIONS["care.record"].roles].sort(),
+      );
+    }
+    expect(permissionsOfRole("asistente")).not.toContain("vitals.read");
+    expect(permissionsOfRole("profesional")).toEqual(
+      expect.arrayContaining(["vitals.read", "vitals.record"]),
+    );
   });
 
   it("Asistente solo ve a los pacientes y ficha", () => {

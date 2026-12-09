@@ -7,6 +7,8 @@ export const TABS = [
   { key: "resumen", label: "Resumen" },
   // Evoluciones de los profesionales (docs/decisions/0026).
   { key: "evoluciones", label: "Evoluciones", permission: "care.read" },
+  // Signos vitales y controles (docs/decisions/0033).
+  { key: "controles", label: "Controles", permission: "vitals.read" },
   { key: "contactos", label: "Contactos" },
   { key: "legajo", label: "Legajo" },
   { key: "actividad", label: "Actividad", permission: "audit.read_resident" },

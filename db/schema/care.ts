@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  numeric,
   pgPolicy,
   pgTable,
   text,
@@ -322,5 +323,105 @@ export const emergencies = pgTable(
         or (${t.status} = 'closed' and ${t.closedAt} is not null and ${t.closedBy} is not null)`,
     ),
     ...carePolicies("emergencies", "emergencies.manage", "emergencies.manage"),
+  ],
+);
+
+/**
+ * Límites de carga de un control (B2 del roadmap): fuera de estos números es
+ * un error de tipeo, no un valor clínico. Los rangos de referencia (qué es
+ * normal) están en features/vitals/ranges.ts (docs/decisions/0033).
+ */
+export const VITAL_LIMITS = {
+  weightKg: { min: 20, max: 250 },
+  systolic: { min: 50, max: 300 },
+  diastolic: { min: 20, max: 200 },
+  heartRate: { min: 20, max: 250 },
+  temperatureC: { min: 30, max: 45 },
+  spo2: { min: 50, max: 100 },
+  glucoseMgDl: { min: 20, max: 800 },
+} as const;
+
+export const VITAL_NOTES_MAX_LENGTH = 200;
+
+const between = (column: unknown, key: keyof typeof VITAL_LIMITS) =>
+  sql`(${column} is null or ${column} between ${sql.raw(String(VITAL_LIMITS[key].min))} and ${sql.raw(String(VITAL_LIMITS[key].max))})`;
+
+/**
+ * Signos vitales y controles (8.9, B2 del roadmap): peso, presión, pulso,
+ * temperatura, saturación y glucemia de una toma. Todos opcionales, pero al
+ * menos uno. Como las atenciones, no se corrigen: se anulan con motivo.
+ * Módulo "care"; la base exige vitals.read para leer y vitals.record para
+ * escribir.
+ */
+export const vitalSigns = pgTable(
+  "vital_signs",
+  {
+    id: primaryId(),
+    organizationId: organizationId(),
+    siteId: uuid("site_id").notNull(),
+    residentId: uuid("resident_id").notNull(),
+    measuredAt: timestamp("measured_at", { withTimezone: true }).notNull(),
+    weightKg: numeric("weight_kg", { precision: 5, scale: 1, mode: "number" }),
+    systolic: integer("systolic"),
+    diastolic: integer("diastolic"),
+    heartRate: integer("heart_rate"),
+    temperatureC: numeric("temperature_c", { precision: 3, scale: 1, mode: "number" }),
+    spo2: integer("spo2"),
+    glucoseMgDl: integer("glucose_mg_dl"),
+    notes: text("notes"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "restrict" }),
+    voidReason: text("void_reason"),
+    // Ver care_encounters.client_request_id (0028).
+    clientRequestId: uuid("client_request_id"),
+  },
+  (t) => [
+    uniqueIndex("vital_signs_client_request_unique")
+      .on(t.organizationId, t.clientRequestId)
+      .where(sql`${t.clientRequestId} is not null`),
+    index("vital_signs_resident_measured_idx").on(t.residentId, t.measuredAt),
+    index("vital_signs_site_measured_idx").on(t.siteId, t.measuredAt),
+    unique("vital_signs_id_organization_unique").on(t.id, t.organizationId),
+    foreignKey({
+      name: "vital_signs_site_organization_fk",
+      columns: [t.siteId, t.organizationId],
+      foreignColumns: [sites.id, sites.organizationId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "vital_signs_resident_organization_fk",
+      columns: [t.residentId, t.organizationId],
+      foreignColumns: [residents.id, residents.organizationId],
+    }).onDelete("restrict"),
+    // Al menos una medida.
+    check(
+      "vital_signs_some_value_check",
+      sql`num_nonnulls(${t.weightKg}, ${t.systolic}, ${t.diastolic}, ${t.heartRate}, ${t.temperatureC}, ${t.spo2}, ${t.glucoseMgDl}) > 0`,
+    ),
+    // La presión va completa: máxima y mínima, y la máxima es mayor.
+    check(
+      "vital_signs_pressure_check",
+      sql`(${t.systolic} is null) = (${t.diastolic} is null) and (${t.systolic} is null or ${t.systolic} > ${t.diastolic})`,
+    ),
+    check(
+      "vital_signs_limits_check",
+      sql`${between(t.weightKg, "weightKg")} and ${between(t.systolic, "systolic")}
+        and ${between(t.diastolic, "diastolic")} and ${between(t.heartRate, "heartRate")}
+        and ${between(t.temperatureC, "temperatureC")} and ${between(t.spo2, "spo2")}
+        and ${between(t.glucoseMgDl, "glucoseMgDl")}`,
+    ),
+    check(
+      "vital_signs_notes_check",
+      sql`${t.notes} is null or length(${t.notes}) <= ${sql.raw(String(VITAL_NOTES_MAX_LENGTH))}`,
+    ),
+    check(
+      "vital_signs_void_check",
+      sql`(${t.voidedAt} is null and ${t.voidedBy} is null and ${t.voidReason} is null)
+        or (${t.voidedAt} is not null and ${t.voidedBy} is not null and length(trim(${t.voidReason})) between 1 and ${sql.raw(String(CARE_SHORT_TEXT_MAX_LENGTH))})`,
+    ),
+    ...carePolicies("vital_signs", "vitals.read", "vitals.record"),
   ],
 );

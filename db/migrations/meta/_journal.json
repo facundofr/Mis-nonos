@@ -379,6 +379,20 @@
       "when": 1796821952815,
       "tag": "0053_permiso_indicadores",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796840606897,
+      "tag": "0054_signos_vitales",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796840615519,
+      "tag": "0055_signos_vitales_permisos",
+      "breakpoints": true
     }
   ]
 }

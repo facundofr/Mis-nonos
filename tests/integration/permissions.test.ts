@@ -112,7 +112,9 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
     expect(admin.has("care.read")).toBe(true);
     // Con el PDF mensual de evoluciones (care.export, D12).
     expect(admin.has("care.export")).toBe(true);
-    expect(admin.size).toBe(26);
+    // Y los controles (vitals.read y vitals.record, B2).
+    expect(admin.has("vitals.record")).toBe(true);
+    expect(admin.size).toBe(28);
   });
 
   it("Profesional registra atenciones, pero no edita datos", async () => {
@@ -120,7 +122,9 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
     expect(profesional.has("residents.read")).toBe(true);
     expect(profesional.has("care.record")).toBe(true);
     expect(profesional.has("residents.update")).toBe(false);
-    expect(profesional.size).toBe(11);
+    expect(profesional.has("vitals.read")).toBe(true);
+    expect(profesional.has("vitals.record")).toBe(true);
+    expect(profesional.size).toBe(13);
   });
 
   it("Asistente solo ve y ficha; el registro completo es del Master", async () => {

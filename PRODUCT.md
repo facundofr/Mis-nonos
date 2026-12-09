@@ -66,6 +66,7 @@ y con el piloto, no se supone.
   personal con fichaje por QR (impreso o en una pantalla que cambia) e
   historial y horas por mes en CSV (0020, 0025 y 0030), indicadores del
   mes para la dirección (0031), cumpleaños de la semana en Inicio (0032),
+  signos vitales y controles con gráficos y rangos de referencia (0033),
   avisos dentro de la app y por email, registro de cambios y guía de uso.
 - Se quitaron el abono, las novedades y la sección Enfermería (decisión
   0024). El traspaso de turno está oculto y no abre ni por URL (0023 y
@@ -77,8 +78,9 @@ y con el piloto, no se supone.
   vive en `/residencia/<dirección>` (decisión 0016).
 - Stack fijado: Next.js 16, PostgreSQL, Tailwind, shadcn/ui (decisión 0001).
 - Sin modo offline hasta validar que haga falta.
-- Términos: "paciente", "evolución", "atención", "ficha de emergencia",
-  "legajo", "solicitud de ingreso", "responsable", "fichaje".
+- Términos: "paciente", "evolución", "atención", "control" (de signos
+  vitales), "ficha de emergencia", "legajo", "solicitud de ingreso",
+  "responsable", "fichaje".
 
 ## Brand Commitments
 
