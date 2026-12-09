@@ -77,9 +77,12 @@ export async function firstLoginWithTemporaryPassword(
   await settleWelcome(page);
 }
 
-/** Emails que recibió una dirección en Mailpit (desarrollo). */
+/** Mailpit de desarrollo; contra staging se usa el suyo (E2E_MAILPIT_URL). */
+const MAILPIT_URL = process.env.E2E_MAILPIT_URL ?? "http://localhost:8025";
+
+/** Emails que recibió una dirección en Mailpit. */
 export async function mailpitMessagesTo(address: string): Promise<{ Subject: string }[]> {
-  const url = new URL("http://localhost:8025/api/v1/search");
+  const url = new URL("/api/v1/search", MAILPIT_URL);
   url.searchParams.set("query", `to:"${address}"`);
   const response = await fetch(url);
   if (!response.ok) return [];
@@ -89,13 +92,13 @@ export async function mailpitMessagesTo(address: string): Promise<{ Subject: str
 
 /** Texto del último email que recibió una dirección en Mailpit. */
 export async function mailpitLatestText(address: string): Promise<string> {
-  const url = new URL("http://localhost:8025/api/v1/search");
+  const url = new URL("/api/v1/search", MAILPIT_URL);
   url.searchParams.set("query", `to:"${address}"`);
   const response = await fetch(url);
   if (!response.ok) return "";
   const body = (await response.json()) as { messages?: { ID: string }[] };
   const id = body.messages?.[0]?.ID;
   if (!id) return "";
-  const message = await fetch(`http://localhost:8025/api/v1/message/${id}`);
+  const message = await fetch(new URL(`/api/v1/message/${id}`, MAILPIT_URL));
   return message.ok ? ((await message.json()) as { Text: string }).Text : "";
 }

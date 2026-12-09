@@ -1,6 +1,7 @@
 # Controles de cada cambio (sección 10.10): formato, linter, tipos, pruebas
-# unitarias y de integración (PostgreSQL 18 real), compilación, auditoría de
-# dependencias y análisis de la imagen con Trivy.
+# unitarias (con cobertura) y de integración (PostgreSQL 18 real),
+# compilación, auditoría de dependencias, pruebas de punta a punta con la app
+# en modo producción y análisis de la imagen con Trivy.
 #
 # Las acciones van fijadas por commit, no por etiqueta (una etiqueta se puede
 # mover); Renovate las actualiza.
@@ -40,6 +41,29 @@ jobs:
         run: corepack pnpm format:check
       - name: Linter, tipos y pruebas unitarias
         run: corepack pnpm check
+      # Falla si la cobertura baja del umbral de vitest.config.mts
+      # (docs/decisions/0029).
+      - name: Cobertura de las pruebas unitarias
+        run: corepack pnpm test:coverage
+      - name: Resumen de la cobertura
+        if: ${{ !cancelled() && hashFiles('coverage/coverage-summary.json') != '' }}
+        run: |
+          node --input-type=module >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import { readFileSync } from "node:fs";
+          const { total } = JSON.parse(readFileSync("coverage/coverage-summary.json", "utf8"));
+          const rows = [
+            ["Líneas", total.lines],
+            ["Sentencias", total.statements],
+            ["Funciones", total.functions],
+            ["Ramas", total.branches],
+          ];
+          console.log("### Cobertura de las pruebas unitarias\n");
+          console.log("| Métrica | % | Cubiertas / total |");
+          console.log("| --- | ---: | ---: |");
+          for (const [name, metric] of rows) {
+            console.log(`| ${name} | ${metric.pct} | ${metric.covered} / ${metric.total} |`);
+          }
+          EOF
       - name: Migraciones coherentes con el esquema
         run: corepack pnpm exec drizzle-kit check
       - name: Vulnerabilidades conocidas (dependencias de producción)
@@ -48,6 +72,109 @@ jobs:
         run: corepack pnpm test:integration
       - name: Compilación de la app, el worker y las herramientas
         run: corepack pnpm build && corepack pnpm worker:build && corepack pnpm tools:build
+
+  # Pruebas de punta a punta (Playwright) contra la IMAGEN de la app, la misma
+  # que corre en el VPS (app, worker y migraciones), con PostgreSQL 18 y
+  # Mailpit. Así se ven los problemas que solo tiene la imagen (standalone,
+  # public/, la dirección interna del contenedor): con next start no
+  # aparecían (#27 y #28). Postgres y Mailpit salen del compose de desarrollo:
+  # los service containers de GitHub no pueden montar db/init (los roles de
+  # la sección 10.13).
+  e2e:
+    name: Pruebas de punta a punta
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # Valores de prueba, inventados: no son secretos ni sirven fuera de este
+      # job. Las contraseñas de la base son las de infra/compose/dev.yaml.
+      APP_URL: http://localhost:3000
+      E2E_BASE_URL: http://localhost:3000
+      LOG_LEVEL: warn
+      DATABASE_URL: postgres://r360_app:app_dev@localhost:5436/residencia360
+      DATABASE_URL_OWNER: postgres://r360_owner:owner_dev@localhost:5436/residencia360
+      DATABASE_URL_WORKER: postgres://r360_worker:worker_dev@localhost:5436/residencia360
+      BETTER_AUTH_SECRET: solo-para-las-pruebas-e2e-de-la-ci-no-es-un-secreto
+      # En producción la app no acepta SMTP sin cifrar (lib/email/config.ts):
+      # Mailpit atiende STARTTLS con un certificado de prueba (paso de abajo).
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: starttls
+      EMAIL_FROM: "Mis Nonos <avisos@prueba.test>"
+      STORAGE_DIR: storage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencias
+        run: corepack pnpm install --frozen-lockfile
+      - name: Certificado de prueba para el SMTP de Mailpit
+        run: |
+          dir="$RUNNER_TEMP/mailpit-tls"
+          mkdir -p "$dir"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -keyout "$dir/key.pem" -out "$dir/cert.pem"
+          chmod 644 "$dir/key.pem"
+          echo "E2E_SMTP_TLS_DIR=$dir" >> "$GITHUB_ENV"
+          # Node (la app) confía en ese certificado, además de los de siempre.
+          echo "NODE_EXTRA_CA_CERTS=$dir/cert.pem" >> "$GITHUB_ENV"
+      - name: PostgreSQL 18 y Mailpit
+        run: docker compose -f infra/compose/dev.yaml -f tests/e2e/ci/mailpit-starttls.yaml up -d --wait
+      - name: Imagen de la app
+        run: docker build -t residencia360:e2e .
+      # Con la herramienta de la imagen, como el servicio migrate del VPS
+      # (infra/compose/production.yaml).
+      - name: Migraciones
+        run: |
+          docker run --rm --network host -e DATABASE_URL_OWNER residencia360:e2e \
+            node --enable-source-maps dist/tools/migrate.cjs
+      - name: Chromium de Playwright
+        run: corepack pnpm exec playwright install --with-deps chromium
+      # La app y el worker (que crea los avisos de emergencia.spec.ts) corren
+      # desde la imagen, en la red del runner: llegan a PostgreSQL y Mailpit en
+      # localhost, y la app atiende en localhost:3000. Las fotos van a un
+      # volumen con los permisos de la imagen.
+      - name: App y worker desde la imagen
+        run: |
+          comunes=(--network host -v r360-e2e-storage:/data/storage
+            -v "$E2E_SMTP_TLS_DIR:$E2E_SMTP_TLS_DIR:ro"
+            -e APP_URL -e LOG_LEVEL -e DATABASE_URL -e DATABASE_URL_WORKER
+            -e BETTER_AUTH_SECRET -e SMTP_HOST -e SMTP_PORT -e SMTP_SECURITY
+            -e EMAIL_FROM -e NODE_EXTRA_CA_CERTS)
+          docker run -d --name r360-app "${comunes[@]}" residencia360:e2e
+          docker run -d --name r360-worker "${comunes[@]}" residencia360:e2e \
+            node --enable-source-maps dist/worker/index.cjs
+          for _ in $(seq 60); do
+            curl -fsS http://localhost:3000/api/ready > /dev/null && exit 0
+            sleep 2
+          done
+          docker logs --tail 100 r360-app
+          exit 1
+      # E2E_EXTERNAL_SERVER: Playwright usa la app que ya está corriendo.
+      - name: Pruebas de punta a punta
+        env:
+          E2E_EXTERNAL_SERVER: "1"
+        run: corepack pnpm test:e2e
+      - name: Reporte y trazas de Playwright
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Logs de la app, el worker, PostgreSQL y Mailpit
+        if: ${{ failure() }}
+        run: |
+          docker logs --tail 200 r360-app || true
+          docker logs --tail 200 r360-worker || true
+          docker compose -f infra/compose/dev.yaml logs --no-color --tail 200
 
   image:
     name: Imagen y análisis de seguridad
@@ -67,6 +194,9 @@ jobs:
       - name: Trivy (vulnerabilidades altas o críticas que ya tienen arreglo)
         run: |
           for image in residencia360:ci residencia360-caddy:ci residencia360-postgres:ci; do
+            # Base de vulnerabilidades: el mirror de Google y, si falla (por ejemplo,
+            # por cuota agotada), la de GHCR.
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.1 \
-              image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$image"
+              image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress \
+              --db-repository mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2 "$image"
           done

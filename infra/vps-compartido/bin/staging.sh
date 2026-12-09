@@ -41,6 +41,21 @@ esperar_listo() {
   return 1
 }
 
+# Certificado de prueba para el STARTTLS de Mailpit (ver staging.override.yaml).
+# No es un secreto: solo cifra el SMTP entre contenedores de staging. La clave
+# queda legible (644) para el usuario de Mailpit dentro del contenedor.
+certificado_mailpit() {
+  local dir="$SECRETOS/mailpit-tls"
+  [ -f "$dir/cert.pem" ] && return 0
+  mkdir -p "$dir"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=mailpit" \
+    -addext "subjectAltName=DNS:mailpit" \
+    -keyout "$dir/key.pem" -out "$dir/cert.pem" 2>/dev/null
+  chmod 755 "$dir"
+  chmod 644 "$dir/key.pem" "$dir/cert.pem"
+  echo "Certificado de prueba de Mailpit creado en $dir."
+}
+
 preparar() {
   if [ ! -d "$DIR/.git" ]; then
     # umask 022: PostgreSQL (otro usuario dentro del contenedor) lee db/init.
@@ -50,6 +65,7 @@ preparar() {
   chmod -R go+rX "$DIR/db/init"
   mkdir -p "$SECRETOS"
   chmod 700 "$SECRETOS"
+  certificado_mailpit
   if [ -f "$SECRETOS/postgres.env" ]; then
     echo "Los secretos de staging ya existen: no se tocan."
     return 0
@@ -95,7 +111,7 @@ DATABASE_URL_WORKER=postgres://r360_worker:$worker@postgres:5432/residencia360
 BETTER_AUTH_SECRET=$auth
 SMTP_HOST=mailpit
 SMTP_PORT=1025
-SMTP_SECURITY=none
+SMTP_SECURITY=starttls
 EMAIL_FROM="Mis Nonos (staging) <staging@mis-nonos.test>"
 STORAGE_DIR=/data/storage
 REQUIRE_PRIVILEGED_2FA=${dos_fa}
@@ -116,6 +132,7 @@ EOF
   # Para las e2e contra staging: la base publicada en el loopback.
   cat >"$SECRETOS/e2e.env" <<EOF
 E2E_BASE_URL=http://localhost:3401
+E2E_MAILPIT_URL=http://localhost:8026
 DATABASE_URL_OWNER=postgres://r360_owner:$owner@127.0.0.1:5442/residencia360
 EOF
   chmod 600 "$SECRETOS"/*.env

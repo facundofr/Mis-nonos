@@ -206,9 +206,9 @@ test("la especialidad, la profesión y la matrícula aparecen solo con Profesion
   await expect(page.getByLabel("Profesión")).toHaveCount(0);
 });
 
-test("Configuración: servicio de emergencias, turnos sin superposición y categorías", async ({
-  page,
-}) => {
+// Las categorías eran de Novedades, que se quitó con su pantalla de
+// Configuración (docs/decisions/0024).
+test("Configuración: servicio de emergencias y turnos sin superposición", async ({ page }) => {
   const organization = await createTestOrganization();
   await onboardAdmin(page, organization);
 
@@ -226,12 +226,6 @@ test("Configuración: servicio de emergencias, turnos sin superposición y categ
   await add.getByLabel("Termina").fill("12:00");
   await add.getByRole("button", { name: "Agregar turno" }).click();
   await expect(add.getByText(/Se superpone con el turno Mañana/)).toBeVisible();
-
-  await page.goto("/configuracion/categorias");
-  const addCategory = page.locator("section", { hasText: "Agregar categoría" });
-  await addCategory.getByLabel("Nombre").fill("Medicación");
-  await addCategory.getByRole("button", { name: "Agregar categoría" }).click();
-  await expect(page.getByText("Medicación", { exact: true })).toBeVisible();
 
   await page.goto("/configuracion");
   await expect(page.getByText("Emergencias: Medicardio")).toBeVisible();

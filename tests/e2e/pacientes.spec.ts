@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { isSectionHidden } from "@/lib/navigation/hidden";
+
 import { createTestOrganization, onboardAdmin } from "./support/organization";
 import {
   createUserWithoutEmail,
@@ -134,13 +136,13 @@ test("Asistente ve la ficha, pero no edita ni hace ingresos", async ({ page, bro
   await expect(marta.getByRole("link", { name: "Editar datos" })).toHaveCount(0);
   await expect(marta.getByLabel("Alergia a")).toHaveCount(0);
 
-  // Tampoco hace el traspaso de turno (docs/decisions/0021).
+  // Tampoco hace el traspaso de turno (docs/decisions/0021). Mientras esté
+  // oculto, no abre para nadie (404, tests/e2e/secciones.spec.ts).
   for (const path of [
     `${new URL(ficha).pathname}/editar`,
     "/ingresos/nuevo",
     "/ingresos",
-    "/turno",
-    "/turno/historial",
+    ...(isSectionHidden("turno") ? [] : ["/turno", "/turno/historial"]),
   ]) {
     await marta.goto(path);
     await expect(marta).toHaveURL(/\/sin-permiso/);

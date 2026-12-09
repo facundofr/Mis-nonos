@@ -1,0 +1,12 @@
+# Solo para las pruebas de punta a punta de la CI (.github/workflows/ci.yml),
+# encima de infra/compose/dev.yaml. Ahí la app corre compilada, en modo
+# producción, y en producción no acepta SMTP sin cifrar (lib/email/config.ts):
+# Mailpit atiende STARTTLS con un certificado de prueba que genera el
+# workflow (E2E_SMTP_TLS_DIR, con cert.pem y key.pem).
+services:
+  mailpit:
+    environment:
+      MP_SMTP_TLS_CERT: /certs/cert.pem
+      MP_SMTP_TLS_KEY: /certs/key.pem
+    volumes:
+      - ${E2E_SMTP_TLS_DIR:?Falta E2E_SMTP_TLS_DIR, la carpeta con el certificado de prueba}:/certs:ro

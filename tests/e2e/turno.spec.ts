@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { isSectionHidden } from "@/lib/navigation/hidden";
+
 import { alignShiftsToNow, createTestOrganization, onboardAdmin } from "./support/organization";
 import {
   createUserWithoutEmail,
@@ -10,6 +12,11 @@ import { admitResident } from "./support/residents";
 
 // Etapa 3.5: traspaso de turno con confirmación por sede (F1-TUR-01, F.4).
 // Los turnos se corren para que el actual termine en 30 minutos.
+
+// Traspaso de turno está oculto y sus pantallas responden 404
+// (docs/decisions/0028; lo prueba tests/e2e/secciones.spec.ts). Esta prueba
+// vuelve a correr sola cuando se lo saque de lib/navigation/hidden.ts.
+test.skip(isSectionHidden("turno"), "Traspaso de turno está oculto (docs/decisions/0028).");
 
 test("se entrega el turno con una nota y el entrante confirma la recepción", async ({
   page,
