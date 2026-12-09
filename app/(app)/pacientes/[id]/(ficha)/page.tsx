@@ -103,7 +103,6 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
         ‹ Pacientes
       </Link>
 
-      <PageTip context={context} tip="ficha" />
       {query.ingreso === "confirmado" ? (
         <Notice tone="success">
           Ingreso confirmado. {name} ya figura entre los pacientes activos.
@@ -119,6 +118,9 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
         canUpdate={canUpdate}
         canStatus={canStatus}
       />
+
+      {/* El consejo va después del paciente: lo primero es saber a quién se mira (U3). */}
+      <PageTip context={context} tip="ficha" />
 
       <FichaTabs residentId={id} tabs={tabs} current={tab} />
 
