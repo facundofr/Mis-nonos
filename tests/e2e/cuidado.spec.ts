@@ -9,12 +9,14 @@ import {
 import { admitResident } from "./support/residents";
 
 // Seguimiento del cuidado (docs/decisions/0017): profesionales,
-// especialidades y registro de emergencias. Datos ficticios.
+// especialidades, atenciones y registro de emergencias. Datos ficticios.
 
 test("Administración carga un profesional, un profesional registra una atención y una emergencia", async ({
   page,
   browser,
 }) => {
+  // Tres personas en tres teléfonos: lleva más que una prueba común.
+  test.slow();
   const organization = await createTestOrganization();
   await onboardAdmin(page, organization);
   const ficha = await admitResident(page, {
@@ -58,6 +60,22 @@ test("Administración carga un profesional, un profesional registra una atenció
     nurse.getByText("1 paciente sin atenciones de kinesiología registradas."),
   ).toBeVisible();
   await expect(nurse.getByText("Lic. Paula Díaz")).toBeVisible();
+
+  // El profesional registra la sesión de kinesiología desde la especialidad.
+  // (Antes la registraba desde Enfermería, que se quitó: docs/decisions/0024.)
+  await nurse.getByRole("link", { name: "Registrar atención de kinesiología" }).click();
+  await nurse.getByRole("link", { name: /Héctor Benítez/ }).click();
+  await expect(nurse.getByLabel(/^Especialidad/)).toHaveValue(/.+/);
+  await nurse.getByRole("button", { name: "Guardar atención" }).click();
+  await expect(nurse.getByText("Escribí el motivo.")).toBeVisible();
+  await nurse
+    .getByLabel("¿Quién atendió?")
+    .selectOption({ label: "Lic. Paula Díaz · Kinesiología" });
+  await nurse.getByLabel(/^Motivo/).fill("Sesión de kinesiología");
+  await nurse.getByLabel("Observaciones").fill("Marcha con andador, 15 minutos.");
+  await nurse.getByRole("button", { name: "Guardar atención" }).click();
+  await expect(nurse.getByText("Atención registrada.")).toBeVisible();
+  await expect(nurse.getByText(/pacientes? sin atenciones de kinesiología/)).toHaveCount(0);
 
   // Asistente no ve atenciones ni registra emergencias (docs/decisions/0021).
   const assistant = await newPhone(browser);
