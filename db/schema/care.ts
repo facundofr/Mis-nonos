@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgPolicy,
   pgTable,
@@ -423,5 +424,86 @@ export const vitalSigns = pgTable(
         or (${t.voidedAt} is not null and ${t.voidedBy} is not null and length(trim(${t.voidReason})) between 1 and ${sql.raw(String(CARE_SHORT_TEXT_MAX_LENGTH))})`,
     ),
     ...carePolicies("vital_signs", "vitals.read", "vitals.record"),
+  ],
+);
+
+/** Reglas de alerta (A4 del roadmap, docs/decisions/0034). */
+export const CARE_ALERT_RULES = ["weight_loss", "repeated_emergencies", "vital_out_of_range"] as const;
+export type CareAlertRule = (typeof CARE_ALERT_RULES)[number];
+
+/**
+ * Alertas por reglas, sin IA (A4 del roadmap): una baja de peso de 5 % o más
+ * en 30 días, 3 emergencias o más en 30 días, o un control fuera de rango.
+ * Las crea solo el worker (withSystemTenant), a partir de los eventos de
+ * dominio; avisan a Master y Administración. Una por paciente, regla y
+ * ventana (`window_key`, la fecha de la sede del hecho; la base no deja
+ * repetirla). Quedan abiertas hasta que alguien las marca como revisadas:
+ * no se borran. `detail` lleva solo números (valores, cantidades), nunca
+ * textos.
+ */
+export const careAlerts = pgTable(
+  "care_alerts",
+  {
+    id: primaryId(),
+    organizationId: organizationId(),
+    siteId: uuid("site_id").notNull(),
+    residentId: uuid("resident_id").notNull(),
+    rule: text("rule").$type<CareAlertRule>().notNull(),
+    windowKey: text("window_key").notNull(),
+    // Lo que la disparó: un control ("vital_sign") o una emergencia ("emergency").
+    sourceType: text("source_type").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "restrict" }),
+    resolutionNote: text("resolution_note"),
+  },
+  (t) => [
+    unique("care_alerts_window_unique").on(t.organizationId, t.residentId, t.rule, t.windowKey),
+    index("care_alerts_open_idx")
+      .on(t.siteId, t.createdAt)
+      .where(sql`${t.resolvedAt} is null`),
+    index("care_alerts_resident_idx").on(t.residentId, t.rule, t.windowKey),
+    foreignKey({
+      name: "care_alerts_site_organization_fk",
+      columns: [t.siteId, t.organizationId],
+      foreignColumns: [sites.id, sites.organizationId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "care_alerts_resident_organization_fk",
+      columns: [t.residentId, t.organizationId],
+      foreignColumns: [residents.id, residents.organizationId],
+    }).onDelete("restrict"),
+    check(
+      "care_alerts_rule_check",
+      sql`${t.rule} in ('weight_loss', 'repeated_emergencies', 'vital_out_of_range')`,
+    ),
+    check("care_alerts_source_check", sql`${t.sourceType} in ('vital_sign', 'emergency')`),
+    check("care_alerts_window_check", sql`${t.windowKey} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
+    // Revisada = quién y cuándo, juntos; la nota es opcional y corta.
+    check(
+      "care_alerts_resolved_check",
+      sql`(${t.resolvedAt} is null) = (${t.resolvedBy} is null)
+        and (${t.resolutionNote} is null or (${t.resolvedAt} is not null and length(${t.resolutionNote}) <= ${sql.raw(String(CARE_SHORT_TEXT_MAX_LENGTH))}))`,
+    ),
+    // Las ven y las marcan como revisadas quienes las reciben (care.manage:
+    // Master y Administración); las crea solo el sistema (sin persona).
+    pgPolicy("care_alerts_select", {
+      for: "select",
+      to: appRole,
+      using: sql`${inOrg} and ${systemOr("care.manage")}`,
+    }),
+    pgPolicy("care_alerts_insert", {
+      for: "insert",
+      to: appRole,
+      withCheck: sql`${inOrg} and (select app.current_user_id()) is null`,
+    }),
+    pgPolicy("care_alerts_update", {
+      for: "update",
+      to: appRole,
+      using: sql`${inOrg} and ${systemOr("care.manage")}`,
+      withCheck: sql`${inOrg} and ${systemOr("care.manage")}`,
+    }),
   ],
 );

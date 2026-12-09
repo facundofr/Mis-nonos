@@ -3436,6 +3436,7 @@ este checklist al cerrar cada tarea.
 -   [x] F2-ENC-03 Evoluciones semanales de los profesionales: cuenta con especialidad, ronda de la semana en el teléfono, pestaña "Evoluciones" de la ficha y resumen por especialidad en Inicio (0026, 07/12/2026, rama `feat/evoluciones`).
 -   [x] F2-VS-01 Signos vitales y gráficos. (09/12/2026, PR #30; pestaña Controles de la ficha, gráficos propios en SVG y rangos de referencia en código a validar por la médica, 0033)
 -   [ ] F2-VS-02 Controles programados.
+-   [x] F2-ALR-01 Alertas por reglas, sin IA: baja de peso, emergencias repetidas y controles fuera de rango, para Master y Administración en la app y en Tareas del turno. (09/12/2026, PR #30; reglas y rangos a validar por la médica, 0034)
 
 ### F3 — Medicación y stock
 

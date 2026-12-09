@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { Card, CardHeader } from "@/components/ui/card";
 import { countRequests } from "@/features/admission-requests/queries";
+import { countOpenAlerts, listOpenAlerts } from "@/features/alerts/queries";
+import { ALERT_RULE_LABELS } from "@/features/alerts/rules";
 import { listEmergencies, upcomingControls } from "@/features/care/queries";
 import { canDeliverAt } from "@/features/handover/rules";
 import { fullName } from "@/features/residents/format";
@@ -15,6 +17,8 @@ import { TaskList, type TaskItem } from "./task-list";
 
 /** Controles vencidos que se listan; del resto se dice cuántos hay. */
 const OVERDUE_SHOWN = 5;
+/** Alertas abiertas que se listan; del resto se dice cuántas hay. */
+const ALERTS_SHOWN = 5;
 
 /** "a", "a y b", "a, b y c". */
 function joinList(parts: string[]): string {
@@ -30,6 +34,7 @@ export function taskSources(home: HomeContext): string[] {
   const { permissions, specialty, canHandover } = home;
   return [
     permissions.has("emergencies.manage") ? "emergencias en curso" : null,
+    permissions.has("care.manage") ? "alertas del cuidado" : null,
     canHandover ? "la entrega del turno" : null,
     permissions.has("care.read")
       ? specialty
@@ -48,21 +53,33 @@ export function taskSources(home: HomeContext): string[] {
  */
 export async function TodayTasks({ home }: { home: HomeContext }) {
   const { context, permissions, site, today, now, current, specialty, canHandover } = home;
-  const { emergencies, requests, overdue } = await inTenant(context, async (tx) => ({
-    emergencies: permissions.has("emergencies.manage")
-      ? (await listEmergencies(tx, { siteId: site.id, limit: 10 })).filter(
-          (item) => item.status === "open",
-        )
-      : [],
-    requests: permissions.has("admission_requests.manage")
-      ? await countRequests(tx, site.id)
-      : null,
-    overdue: permissions.has("care.read")
-      ? (await upcomingControls(tx, { siteId: site.id, today, specialtyId: specialty?.id })).filter(
-          (item) => item.nextControlOn < today,
-        )
-      : [],
-  }));
+  const { emergencies, alerts, alertCount, requests, overdue } = await inTenant(
+    context,
+    async (tx) => {
+      // Las alertas por reglas (A4, 0034) las reciben quienes gestionan el cuidado.
+      const alerts = permissions.has("care.manage")
+        ? await listOpenAlerts(tx, { siteId: site.id, limit: ALERTS_SHOWN })
+        : [];
+      return {
+        emergencies: permissions.has("emergencies.manage")
+          ? (await listEmergencies(tx, { siteId: site.id, limit: 10 })).filter(
+              (item) => item.status === "open",
+            )
+          : [],
+        alerts,
+        alertCount:
+          alerts.length === ALERTS_SHOWN ? await countOpenAlerts(tx, site.id) : alerts.length,
+        requests: permissions.has("admission_requests.manage")
+          ? await countRequests(tx, site.id)
+          : null,
+        overdue: permissions.has("care.read")
+          ? (
+              await upcomingControls(tx, { siteId: site.id, today, specialtyId: specialty?.id })
+            ).filter((item) => item.nextControlOn < today)
+          : [],
+      };
+    },
+  );
 
   const items: TaskItem[] = [
     ...emergencies.map((item) => ({
@@ -75,6 +92,18 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
         </b>
       ),
       meta: `Desde ${formatWhen(item.startedAt, now, site.timezone)}`,
+      urgent: true,
+    })),
+    ...alerts.map((item) => ({
+      key: item.id,
+      href: `/pacientes/${item.residentId}/controles#alertas` as Route,
+      title: (
+        <>
+          <b className="font-semibold">{ALERT_RULE_LABELS[item.rule]}</b> ·{" "}
+          {fullName({ firstName: item.firstName, lastName: item.lastName })}
+        </>
+      ),
+      meta: `Alerta abierta desde ${formatWhen(item.createdAt, now, site.timezone)}`,
       urgent: true,
     })),
     ...(canHandover && current && canDeliverAt(current, now)
@@ -116,7 +145,20 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
     })),
   ];
   const hidden = Math.max(overdue.length - OVERDUE_SHOWN, 0);
-  const total = items.length + hidden;
+  const hiddenAlerts = Math.max(alertCount - alerts.length, 0);
+  const total = items.length + hidden + hiddenAlerts;
+  const more = [
+    hiddenAlerts > 0
+      ? hiddenAlerts === 1
+        ? "1 alerta abierta más"
+        : `${hiddenAlerts} alertas abiertas más`
+      : null,
+    hidden > 0
+      ? hidden === 1
+        ? "1 control vencido más"
+        : `${hidden} controles vencidos más`
+      : null,
+  ].filter((part): part is string => part !== null);
 
   const handoverAction =
     canHandover && current ? (
@@ -143,14 +185,7 @@ export async function TodayTasks({ home }: { home: HomeContext }) {
         description={`Lo que pide acción hoy: ${joinList(taskSources(home))}.`}
         action={handoverAction}
       />
-      <TaskList
-        items={items}
-        more={
-          hidden > 0
-            ? `Y ${hidden === 1 ? "1 control vencido más" : `${hidden} controles vencidos más`}.`
-            : undefined
-        }
-      />
+      <TaskList items={items} more={more.length > 0 ? `Y ${joinList(more)}.` : undefined} />
     </Card>
   );
 }

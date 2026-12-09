@@ -67,6 +67,8 @@ y con el piloto, no se supone.
   historial y horas por mes en CSV (0020, 0025 y 0030), indicadores del
   mes para la dirección (0031), cumpleaños de la semana en Inicio (0032),
   signos vitales y controles con gráficos y rangos de referencia (0033),
+  alertas por reglas (baja de peso, emergencias repetidas y controles fuera
+  de rango) para Master y Administración (0034),
   avisos dentro de la app y por email, registro de cambios y guía de uso.
 - Se quitaron el abono, las novedades y la sección Enfermería (decisión
   0024). El traspaso de turno está oculto y no abre ni por URL (0023 y

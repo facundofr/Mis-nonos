@@ -75,6 +75,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "care.evolutions_pdf_generated": "Descargó el PDF de evoluciones del mes",
   "vitals.recorded": "Cargó un control de signos vitales",
   "vitals.voided": "Anuló un control de signos vitales",
+  "care_alert.created": "Se generó una alerta del cuidado",
+  "care_alert.resolved": "Marcó una alerta del cuidado como revisada",
   "emergency.recorded": "Registró una emergencia",
   "emergency.closed": "Cerró una emergencia",
 };

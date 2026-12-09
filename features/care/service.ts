@@ -5,6 +5,7 @@ import { diffChanges, recordAudit } from "@/lib/audit";
 import type { Transaction } from "@/lib/db/client";
 import type { TenantContext } from "@/lib/db/tenant";
 import { CONCURRENT_CHANGE_MESSAGE, DomainError } from "@/lib/errors";
+import { emitDomainEvent } from "@/lib/events";
 import { fromLocal } from "@/lib/time/zoned";
 
 import {
@@ -589,6 +590,14 @@ export async function recordEmergency(
     siteId: resident.siteId,
     changes: diffChanges(null, { transferred: input.transferred }),
     metadata: { residentId: input.residentId },
+  });
+  // Lo mira el worker para las alertas por reglas (A4, docs/decisions/0034).
+  await emitDomainEvent(tx, actor, {
+    type: "emergency.recorded",
+    entityType: "emergency",
+    entityId: row.id,
+    siteId: resident.siteId,
+    payload: { residentId: input.residentId },
   });
   return row.id;
 }

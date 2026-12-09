@@ -9,7 +9,7 @@ import { RequestIdField } from "@/components/ui/request-id-field";
 import { REFERENCE_RANGES, VITALS, type VitalKey } from "@/features/vitals/ranges";
 import type { FormState } from "@/lib/forms";
 
-import { recordVitalSignAction, voidVitalSignAction } from "./actions";
+import { recordVitalSignAction, resolveAlertAction, voidVitalSignAction } from "./actions";
 
 // VITAL_NOTES_MAX_LENGTH (db/schema/care.ts): no se importa para no sumar el esquema al cliente.
 const NOTES_MAX_LENGTH = 200;
@@ -174,6 +174,38 @@ export function VoidVitalSignForm({ vitalSignId }: { vitalSignId: string }) {
       </Field>
       <SubmitButton variant="outline" size="md" pendingLabel="Anulando…" className="self-start">
         Anular
+      </SubmitButton>
+    </form>
+  );
+}
+
+/** Marcar una alerta como revisada, con una nota opcional (qué se hizo). */
+export function ResolveAlertForm({ alertId }: { alertId: string }) {
+  const [state, action] = useActionState<FormState, FormData>(
+    resolveAlertAction.bind(null, alertId),
+    null,
+  );
+  return (
+    <form action={action} className="flex flex-col gap-3" noValidate>
+      <FormMessage state={state} />
+      <Field
+        id={`resolutionNote-${alertId}`}
+        label="¿Qué se hizo? (opcional)"
+        hint="Por ejemplo: se avisó al médico, se repite el control a la tarde."
+        error={state?.fieldErrors?.resolutionNote}
+      >
+        {(control) => (
+          <Input
+            {...control}
+            name="resolutionNote"
+            autoComplete="off"
+            maxLength={NOTES_MAX_LENGTH}
+            defaultValue={state?.values?.resolutionNote ?? ""}
+          />
+        )}
+      </Field>
+      <SubmitButton variant="outline" size="md" pendingLabel="Guardando…" className="self-start">
+        Marcar como revisada
       </SubmitButton>
     </form>
   );

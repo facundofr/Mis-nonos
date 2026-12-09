@@ -4,6 +4,8 @@ import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { resolveAlertSchema } from "@/features/alerts/schemas";
+import { resolveAlert } from "@/features/alerts/service";
 import { vitalSignSchema, voidVitalSignSchema } from "@/features/vitals/schemas";
 import { recordVitalSign, voidVitalSign } from "@/features/vitals/service";
 import { inTenant, runAction } from "@/lib/actions";
@@ -65,5 +67,30 @@ export async function voidVitalSignAction(
     { values },
   );
   if (result?.success) redirect(`/pacientes/${residentId}/controles?anulado=1` as Route);
+  return result;
+}
+
+/** Master o Administración marcan una alerta como revisada (A4, 0034). */
+export async function resolveAlertAction(
+  alertId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const values = formValues(formData);
+  if (!id.safeParse(alertId).success) return { error: "Alerta inválida.", values };
+  const parsed = resolveAlertSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error), values };
+  let residentId = "";
+  const result = await runAction(
+    "care.manage",
+    async (context) => {
+      ({ residentId } = await inTenant(context, (tx) =>
+        resolveAlert(tx, context.tenant, alertId, parsed.data),
+      ));
+      return { success: "ok" };
+    },
+    { values },
+  );
+  if (result?.success) redirect(`/pacientes/${residentId}/controles?revisada=1#alertas` as Route);
   return result;
 }

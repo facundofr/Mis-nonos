@@ -84,6 +84,14 @@ export const QUEUES = {
     retryDelayMax: 3600,
     expireInSeconds: 600,
   },
+  /** A4: revisa las reglas de alerta cuando llega un control o una emergencia (0034). */
+  evaluateCareAlerts: {
+    name: "alerts.evaluate",
+    retryLimit: 5,
+    retryDelay: 10,
+    retryDelayMax: 600,
+    expireInSeconds: 60,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 /**
@@ -117,4 +125,6 @@ export const EVENT_SUBSCRIPTIONS: Readonly<Record<string, readonly QueueName[]>>
     QUEUES.notifyAdmissionRequest.name,
     QUEUES.emailAdmissionRequestReceipt.name,
   ],
+  "vitals.recorded": [QUEUES.evaluateCareAlerts.name],
+  "emergency.recorded": [QUEUES.evaluateCareAlerts.name],
 };

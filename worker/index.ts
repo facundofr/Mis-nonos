@@ -13,6 +13,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { PgBoss } from "pg-boss";
 
+import { evaluateCareAlertEvent } from "@/features/alerts/service";
 import { createDb, createPool } from "@/lib/db/client";
 import { parseServerEnv } from "@/lib/env/schema";
 import {
@@ -166,6 +167,18 @@ async function registerQueues(
         }
       },
     ),
+  );
+
+  await boss.work<DomainEventJobData>(
+    QUEUES.evaluateCareAlerts.name,
+    safe(logger, QUEUES.evaluateCareAlerts.name, async (jobs: { data: DomainEventJobData }[]) => {
+      for (const job of jobs) {
+        const created = await withSystemTenant(appDb, job.data.organizationId, (tx) =>
+          evaluateCareAlertEvent(tx, job.data),
+        );
+        logger.debug({ created: created.length }, "Reglas de alerta revisadas");
+      }
+    }),
   );
 
   await boss.work<DomainEventJobData>(

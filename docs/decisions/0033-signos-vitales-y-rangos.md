@@ -79,6 +79,12 @@
 
 ## Riesgos y límites
 
+- **Se aparta de 8.9 (M14)**, que pide rangos y alertas «solo si los define
+  el médico de la institución para ese residente». El roadmap R3 pidió
+  rangos razonables en código; quedan como punto de partida, avisan sin
+  diagnosticar ni recomendar nada, y **antes del uso real los tiene que
+  aprobar la médica**. Lo que falta para cumplir 8.9 del todo son los
+  rangos por paciente.
 - Los rangos son los mismos para todos: no hay rangos por paciente (por
   ejemplo, saturación objetivo 88–92 % en EPOC). Si hace falta, se agregan
   por paciente en otra etapa.
