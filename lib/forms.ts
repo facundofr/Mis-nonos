@@ -69,3 +69,15 @@ export function emptyToNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Id del formulario que manda `RequestIdField` (B2 de la auditoría). Si no
+ * viene o no es un UUID (por ejemplo, un formulario abierto antes de este
+ * cambio), se guarda igual, sin la protección contra duplicados.
+ */
+export function clientRequestIdFrom(formData: FormData): string | null {
+  const value = formData.get("clientRequestId");
+  return typeof value === "string" && UUID_PATTERN.test(value) ? value.toLowerCase() : null;
+}

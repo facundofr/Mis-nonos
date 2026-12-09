@@ -7,7 +7,7 @@ import { z } from "zod";
 import { encounterSchema, voidEncounterSchema } from "@/features/care/schemas";
 import { recordEncounter, voidEncounter } from "@/features/care/service";
 import { inTenant, runAction } from "@/lib/actions";
-import { fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
+import { clientRequestIdFrom, fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
 
 const id = z.uuid();
 
@@ -30,7 +30,11 @@ export async function recordEncounterAction(
     "care.record",
     async (context) => {
       encounterId = await inTenant(context, (tx) =>
-        recordEncounter(tx, context.tenant, { ...parsed.data, residentId }),
+        recordEncounter(tx, context.tenant, {
+          ...parsed.data,
+          residentId,
+          clientRequestId: clientRequestIdFrom(formData),
+        }),
       );
       return { success: "ok" };
     },

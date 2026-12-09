@@ -7,7 +7,7 @@ import { z } from "zod";
 import { closeEmergencySchema, emergencySchema } from "@/features/care/schemas";
 import { closeEmergency, recordEmergency } from "@/features/care/service";
 import { inTenant, runAction } from "@/lib/actions";
-import { fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
+import { clientRequestIdFrom, fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
 
 const id = z.uuid();
 
@@ -26,7 +26,11 @@ export async function recordEmergencyAction(
     "emergencies.manage",
     async (context) => {
       emergencyId = await inTenant(context, (tx) =>
-        recordEmergency(tx, context.tenant, { ...parsed.data, residentId }),
+        recordEmergency(tx, context.tenant, {
+          ...parsed.data,
+          residentId,
+          clientRequestId: clientRequestIdFrom(formData),
+        }),
       );
       return { success: "ok" };
     },

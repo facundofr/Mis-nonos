@@ -4,7 +4,7 @@ import * as schema from "@/db/schema";
 import { diffChanges, recordAudit } from "@/lib/audit";
 import type { Transaction } from "@/lib/db/client";
 import type { TenantContext } from "@/lib/db/tenant";
-import { DomainError } from "@/lib/errors";
+import { CONCURRENT_CHANGE_MESSAGE, DomainError } from "@/lib/errors";
 import { fromLocal } from "@/lib/time/zoned";
 
 import {
@@ -226,10 +226,13 @@ export async function updateProfessional(
 
 // Atenciones ----------------------------------------------------------------
 
+/** Id del formulario (B2 de la auditoría): el mismo envío dos veces no duplica. */
+type Idempotent = { clientRequestId?: string | null };
+
 export async function recordEncounter(
   tx: Transaction,
   actor: TenantContext,
-  input: EncounterInput & { residentId: string },
+  input: EncounterInput & { residentId: string } & Idempotent,
   now = new Date(),
 ): Promise<string> {
   const resident = await activeResident(tx, input.residentId);
@@ -266,16 +269,40 @@ export async function recordEncounter(
       instructions: input.instructions,
       nextControlOn: input.nextControlOn,
       createdBy: actor.userId,
+      clientRequestId: input.clientRequestId ?? null,
+    })
+    .onConflictDoNothing({
+      target: [schema.careEncounters.organizationId, schema.careEncounters.clientRequestId],
+      where: sql`${schema.careEncounters.clientRequestId} is not null`,
     })
     .returning({ id: schema.careEncounters.id });
+  if (!row) {
+    // El mismo formulario ya se guardó (un reintento): no se duplica ni se audita dos veces.
+    return existingByRequest(tx, schema.careEncounters, input.clientRequestId);
+  }
   await recordAudit(tx, actor, {
     action: "care.encounter_recorded",
     entityType: "care_encounter",
-    entityId: row!.id,
+    entityId: row.id,
     siteId: resident.siteId,
     metadata: { residentId: input.residentId, specialtyId: input.specialtyId },
   });
-  return row!.id;
+  return row.id;
+}
+
+/** La fila que ya guardó ese mismo formulario (RLS: solo de esta residencia). */
+async function existingByRequest(
+  tx: Transaction,
+  table: typeof schema.careEncounters | typeof schema.emergencies,
+  clientRequestId: string | null | undefined,
+): Promise<string> {
+  if (!clientRequestId) throw new DomainError(CONCURRENT_CHANGE_MESSAGE);
+  const [existing] = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(eq(table.clientRequestId, clientRequestId));
+  if (!existing) throw new DomainError(CONCURRENT_CHANGE_MESSAGE);
+  return existing.id;
 }
 
 /**
@@ -286,7 +313,7 @@ export async function recordEncounter(
 export async function recordEvolution(
   tx: Transaction,
   actor: TenantContext,
-  input: EvolutionInput & { residentId: string },
+  input: EvolutionInput & { residentId: string } & Idempotent,
   now = new Date(),
 ): Promise<string> {
   const [membership] = await tx
@@ -327,6 +354,7 @@ export async function recordEvolution(
       notes: input.notes,
       instructions: input.instructions,
       nextControlOn: input.nextControlOn,
+      clientRequestId: input.clientRequestId,
     },
     now,
   );
@@ -390,7 +418,7 @@ function transferFields(input: { transferred: boolean; transferDestination: stri
 export async function recordEmergency(
   tx: Transaction,
   actor: TenantContext,
-  input: EmergencyInput & { residentId: string },
+  input: EmergencyInput & { residentId: string } & Idempotent,
   now = new Date(),
 ): Promise<string> {
   const [resident] = await tx
@@ -415,17 +443,23 @@ export async function recordEmergency(
       calls: input.calls,
       ...transferFields(input),
       createdBy: actor.userId,
+      clientRequestId: input.clientRequestId ?? null,
+    })
+    .onConflictDoNothing({
+      target: [schema.emergencies.organizationId, schema.emergencies.clientRequestId],
+      where: sql`${schema.emergencies.clientRequestId} is not null`,
     })
     .returning({ id: schema.emergencies.id });
+  if (!row) return existingByRequest(tx, schema.emergencies, input.clientRequestId);
   await recordAudit(tx, actor, {
     action: "emergency.recorded",
     entityType: "emergency",
-    entityId: row!.id,
+    entityId: row.id,
     siteId: resident.siteId,
     changes: diffChanges(null, { transferred: input.transferred }),
     metadata: { residentId: input.residentId },
   });
-  return row!.id;
+  return row.id;
 }
 
 export async function closeEmergency(

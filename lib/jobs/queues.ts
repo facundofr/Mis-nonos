@@ -60,6 +60,14 @@ export const QUEUES = {
     retryDelayMax: 3600,
     expireInSeconds: 300,
   },
+  /** B6 de la auditoría: borra los eventos de dominio procesados hace más de 90 días (diario). */
+  purgeDomainEvents: {
+    name: "maintenance.purge-domain-events",
+    retryLimit: 3,
+    retryDelay: 60,
+    retryDelayMax: 3600,
+    expireInSeconds: 300,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 /**

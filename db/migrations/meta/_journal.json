@@ -309,6 +309,20 @@
       "when": 1796611604582,
       "tag": "0043_evoluciones",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796743230681,
+      "tag": "0044_idempotencia_cuidado",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796743419839,
+      "tag": "0045_limpieza_eventos_procesados",
+      "breakpoints": true
     }
   ]
 }

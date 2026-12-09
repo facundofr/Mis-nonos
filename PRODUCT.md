@@ -8,17 +8,18 @@ web
 
 ## Users
 
-- **Personal de la residencia** (enfermería, cuidadores, administración,
-  dirección): cargan y consultan datos de los residentes, pasan el turno,
-  registran novedades y actúan ante una emergencia. Muchos son mayores o
-  tienen poca experiencia técnica.
+- **Personal de la residencia**: cargan y consultan los datos de los
+  pacientes, registran atenciones y evoluciones y actúan ante una
+  emergencia. Muchos son mayores o tienen poca experiencia técnica.
 - **Dirección y administración**: supervisan la operación, gestionan
-  usuarios y roles, revisan solicitudes de ingreso y abonos mensuales.
+  usuarios y roles, el personal y su fichaje, y revisan las solicitudes de
+  ingreso.
 - **Familias**: solo en la landing pública de cada residencia, para mandar
-  una solicitud de ingreso. No tienen cuenta en el MVP.
+  una solicitud de ingreso. No tienen cuenta.
 
-Roles del MVP: Administrador, Dirección, Enfermería y Cuidador/a (matriz
-en `lib/auth/permissions.ts`, Apéndice D).
+Roles: Master, Administración, Profesional (con su profesión: "Profesional
+· Kinesiólogo") y Asistente. La matriz está en `lib/auth/permissions.ts`
+(decisión 0021).
 
 ## Product Purpose
 
@@ -45,8 +46,10 @@ y con el piloto, no se supone.
 - Hoy la carga se hace sobre todo en una oficina tranquila, en
   computadora, pasando datos al sistema. Igual, el diseño es **mobile
   first**: cada pantalla tiene que funcionar bien en un celular.
-- Navegación: en el celular, barra inferior fija (Pacientes · Novedades ·
-  "+" central · Turnos · Más); en escritorio, menú lateral (sección 13.2).
+- Navegación: en el celular, barra inferior fija (Inicio · Pacientes ·
+  Evoluciones · Más); en escritorio, menú lateral por secciones.
+- Se puede instalar en el celular como app (manifest, decisión 0028), sin
+  modo offline ni notificaciones push.
 - Modo claro y oscuro (Más › Apariencia: Claro, Oscuro o Sistema).
 - Fuentes de los datos: ficha de ingreso de Mis Nonos SRL, obligaciones de
   las partes, consentimiento y acta compromiso PAMI (Apéndice E).
@@ -55,19 +58,25 @@ y con el piloto, no se supone.
 
 ## Capabilities and Constraints
 
-- Alcance actual: solo el MVP (fase 1): acceso y usuarios, institución,
-  residentes, contactos, ingreso guiado y legajo, solicitudes de ingreso
-  (carga manual y landing pública), abono mensual, ficha de emergencia,
-  novedades, traspaso de turno, inicio, auditoría y guía de uso.
-- Los módulos futuros (tareas, medicación, historia clínica, personal,
-  portal de familias…) no aparecen en la interfaz hasta que funcionen.
+- Alcance actual: acceso con 2FA para quienes gestionan, usuarios y roles,
+  institución, pacientes y contactos, ingreso guiado y legajo, solicitudes
+  de ingreso (carga manual y landing pública), ficha y registro de
+  emergencias, atenciones de profesionales, evoluciones semanales por
+  especialidad (decisión 0026), especialidades y profesionales externos,
+  personal con fichaje por QR e historial por mes (0020 y 0025), avisos
+  dentro de la app y por email, registro de cambios y guía de uso.
+- Se quitaron el abono, las novedades y la sección Enfermería (decisión
+  0024). El traspaso de turno está oculto y no abre ni por URL (0023 y
+  0028).
+- Los módulos futuros (tareas, medicación, historia clínica, portal de
+  familias…) no aparecen en la interfaz hasta que funcionen.
 - Cada pantalla tiene estados de carga, error, vacío y éxito.
 - Multi-residencia con datos aislados por residencia; la landing pública
   vive en `/residencia/<dirección>` (decisión 0016).
 - Stack fijado: Next.js 16, PostgreSQL, Tailwind, shadcn/ui (decisión 0001).
 - Sin modo offline hasta validar que haga falta.
-- Términos: "residente" o "paciente", "novedad", "traspaso de turno",
-  "legajo", "abono", "solicitud de ingreso", "responsable".
+- Términos: "paciente", "evolución", "atención", "ficha de emergencia",
+  "legajo", "solicitud de ingreso", "responsable", "fichaje".
 
 ## Brand Commitments
 

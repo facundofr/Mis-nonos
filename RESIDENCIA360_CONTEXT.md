@@ -3346,7 +3346,7 @@ este checklist al cerrar cada tarea.
 
 -   [x] F1-BASE-01 Repositorio, estructura por módulos, lint, tipos.
     (01/11/2026, repositorio local, sin PR)
--   [ ] F1-BASE-02 Entornos (dev, staging, prod) y secretos.
+-   [x] F1-BASE-02 Entornos (dev, staging, prod) y secretos. (08/12/2026, PR #24; staging en el mismo VPS con datos sintéticos, 0027)
 -   [x] F1-BASE-03 Migraciones versionadas. (01/11/2026, repositorio local, sin PR)
 -   [x] F1-BASE-04 Autenticación. (01/11/2026, repositorio local, sin PR)
 -   [x] F1-ESC-01 Organizaciones y sedes (`site_id` en tablas operativas). (01/11/2026, repositorio local, sin PR)
@@ -3361,18 +3361,18 @@ este checklist al cerrar cada tarea.
     docs/decisions/0005. El monitoreo externo y Sentry siguen en
     F1-PROD-03)
 -   [ ] F1-ESC-09 Exportación por organización.
--   [ ] F1-BASE-05 Pipeline de despliegue.
+-   [x] F1-BASE-05 Pipeline de despliegue. (08/12/2026, PR #24; imagen en GHCR por cada push a `main`, deploy con CI en verde y copia previa, 0027)
 -   [x] F1-STK-01 Versiones exactas fijadas y registradas.
     (01/11/2026, docs/decisions/0001)
 -   [x] F1-STK-02 Better Auth con sesiones en base y 2FA para admin. (01/11/2026, repositorio local, sin PR)
 -   [ ] F1-STK-03 PgBouncer y rol de app sin `BYPASSRLS`.
 -   [ ] F1-STK-04 Particionado mensual de `audit_events` y `domain_events`.
 -   [x] F1-STK-05 Búsqueda con `pg_trgm` + `unaccent`. (02/11/2026, repositorio local, sin PR)
--   [ ] F1-STK-06 Paginación por cursor e idempotencia en escrituras.
+-   [~] F1-STK-06 Paginación por cursor e idempotencia en escrituras. Idempotencia hecha en evoluciones, atenciones y emergencias (0028); falta la paginación por cursor.
 -   [ ] F1-STK-07 Seguridad HTTP (CSP, HSTS, cookies) y límite de pedidos.
 -   [ ] F1-PROD-01 Docker Compose de etapa A y hardening del VPS.
--   [ ] F1-PROD-02 Backups con recuperación a un punto en el tiempo y restauración probada.
--   [ ] F1-PROD-03 Sentry, logs sin datos sensibles, métricas y uptime.
+-   [~] F1-PROD-02 Backups con recuperación a un punto en el tiempo y restauración probada. Restauración de prueba mensual automática del `pg_dump` y WAL-G probado de punta a punta en staging (0027); falta el bucket fuera del VPS.
+-   [~] F1-PROD-03 Sentry, logs sin datos sensibles, métricas y uptime. Alertas por Telegram de errores en los logs y de `/api/ready` (0027); faltan el monitor externo y Sentry.
 -   [ ] F1-PROD-04 Seed sintético "Escala" y pruebas k6 aprobadas.
 -   [x] F1-PROD-05 Manuales de incidentes escritos. (01/11/2026,
     repositorio local, sin PR; docs/runbooks/. Falta practicarlos en
@@ -3416,11 +3416,11 @@ este checklist al cerrar cada tarea.
 
 ### F1 — MVP: calidad y piloto
 
--   [ ] F1-QA-01 Pruebas unitarias e integración.
+-   [x] F1-QA-01 Pruebas unitarias e integración. (08/12/2026; en la CI de cada PR)
 -   [ ] F1-QA-02 Pruebas negativas de autorización (A/B).
 -   [ ] F1-QA-03 Pruebas end-to-end de flujos clave.
 -   [ ] F1-QA-04 Prueba en teléfonos Android comunes.
--   [ ] F1-QA-05 Backups y prueba de restauración.
+-   [x] F1-QA-05 Backups y prueba de restauración. (08/12/2026, PR #24; `docs/runbooks/registro-restauraciones.md`)
 -   [ ] F1-PIL-01 Piloto del MVP y evaluación.
 -   [ ] F1-COM-01 Primeros clientes pagos.
 

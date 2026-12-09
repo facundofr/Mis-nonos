@@ -11,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -158,8 +159,15 @@ export const careEncounters = pgTable(
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "restrict" }),
     voidReason: text("void_reason"),
+    // Id que genera el formulario: reenviar el mismo formulario (reintento
+    // con mala señal) no duplica la atención (B2 de la auditoría). Nulo en
+    // las filas anteriores a la migración 0044.
+    clientRequestId: uuid("client_request_id"),
   },
   (t) => [
+    uniqueIndex("care_encounters_client_request_unique")
+      .on(t.organizationId, t.clientRequestId)
+      .where(sql`${t.clientRequestId} is not null`),
     index("care_encounters_site_occurred_idx").on(t.siteId, t.occurredAt, t.id),
     index("care_encounters_resident_specialty_idx").on(t.residentId, t.specialtyId, t.occurredAt),
     index("care_encounters_specialty_occurred_idx").on(t.specialtyId, t.occurredAt),
@@ -231,8 +239,13 @@ export const emergencies = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    // Ver care_encounters.client_request_id.
+    clientRequestId: uuid("client_request_id"),
   },
   (t) => [
+    uniqueIndex("emergencies_client_request_unique")
+      .on(t.organizationId, t.clientRequestId)
+      .where(sql`${t.clientRequestId} is not null`),
     index("emergencies_site_started_idx").on(t.siteId, t.startedAt, t.id),
     index("emergencies_resident_started_idx").on(t.residentId, t.startedAt),
     index("emergencies_open_idx")
