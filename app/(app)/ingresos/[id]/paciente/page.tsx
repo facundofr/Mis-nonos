@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSiteContext } from "@/lib/site/server";
 
-import { ResidentDataForm } from "../../../pacientes/resident-forms";
+import { ResidentDataForm } from "../../../pacientes/_components/resident-data-form";
 import { AdmissionSteps, loadDraftAdmission } from "../../_shared";
 import { updateAdmissionPatientAction } from "../../actions";
 import { CancelAdmissionButton } from "../confirmar/confirm-buttons";

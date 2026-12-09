@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { groupNavItems, visibleNavItems } from "@/components/layout/nav-items";
+import { PendingHint } from "@/components/layout/pending-hint";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { recentRecords } from "@/features/attendance/queries";
 import { isInside } from "@/features/attendance/rules";
@@ -88,7 +89,10 @@ export default async function MorePage() {
                   className="flex h-14 items-center justify-between gap-3 px-4 text-[15px] font-medium hover:bg-muted/60"
                 >
                   {item.label}
-                  <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+                  <span className="flex items-center gap-2">
+                    <PendingHint />
+                    <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+                  </span>
                 </Link>
               </li>
             ))}

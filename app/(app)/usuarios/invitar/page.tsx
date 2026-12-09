@@ -5,7 +5,7 @@ import { specialtyOptions } from "@/features/care/queries";
 import { inTenant } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/authorization";
 
-import { InviteForm } from "../user-forms";
+import { InviteForm } from "../_components/create-forms";
 
 export const metadata: Metadata = { title: "Invitar usuario" };
 

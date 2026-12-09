@@ -9,7 +9,7 @@ import { inTenant } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/authorization";
 
 import { saveContactAction } from "../../../actions";
-import { ContactForm } from "../../../resident-forms";
+import { ContactForm } from "../../../_components/contact-form";
 
 export const metadata: Metadata = { title: "Agregar contacto" };
 

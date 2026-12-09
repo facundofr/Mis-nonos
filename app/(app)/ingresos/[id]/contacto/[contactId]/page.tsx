@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PageHeader } from "@/components/ui/page-header";
 
 import { saveContactAction } from "../../../../pacientes/actions";
-import { ContactForm, RemoveContactButton } from "../../../../pacientes/resident-forms";
+import { ContactForm, RemoveContactButton } from "../../../../pacientes/_components/contact-form";
 import { loadDraftAdmission } from "../../../_shared";
 
 export const metadata: Metadata = { title: "Ingreso · Contacto" };
