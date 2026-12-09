@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -84,14 +84,16 @@ export function FichaTabs({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute top-0 bottom-px -left-1 w-8 bg-linear-to-r from-surface to-transparent transition-opacity",
+          "pointer-events-none absolute top-0 bottom-px -left-2 flex w-16 items-center justify-start bg-linear-to-r from-surface from-40% to-transparent pl-2 transition-opacity",
           more.before ? "opacity-100" : "opacity-0",
         )}
-      />
+      >
+        <ChevronLeft className="size-5 text-muted-foreground" />
+      </span>
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute top-0 -right-1 bottom-px flex w-14 items-center justify-end bg-linear-to-l from-surface from-40% to-transparent pr-1 transition-opacity",
+          "pointer-events-none absolute top-0 -right-2 bottom-px flex w-16 items-center justify-end bg-linear-to-l from-surface from-40% to-transparent pr-2 transition-opacity",
           more.after ? "opacity-100" : "opacity-0",
         )}
       >
