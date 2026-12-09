@@ -10,6 +10,7 @@ import { signOutAction } from "@/lib/auth/actions";
 
 import type { NavItem } from "./nav-items";
 import { SectionTrail, SidebarLinks, TabBarLinks } from "./nav-links";
+import { ShellGreeting } from "./shell-greeting";
 
 export interface ShellProps {
   organizationName: string;
@@ -39,7 +40,6 @@ export function AppShell({
   unreadNotifications,
   children,
 }: ShellProps) {
-  const firstName = userName.trim().split(/\s+/)[0] || userName;
   const title = capitalize(roleTitle);
   return (
     <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[260px_minmax(0,1fr)] print:block print:bg-white">
@@ -89,7 +89,9 @@ export function AppShell({
             <Link href="/inicio" className="flex min-w-0 items-center gap-2.5 lg:hidden">
               <LogoMark className="size-8 rounded-[9px]" />
               <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate text-[15px] font-semibold">Bienvenido, {firstName}</span>
+                <span className="truncate text-[15px] font-semibold">
+                  <ShellGreeting userName={userName} />
+                </span>
                 <span className="truncate text-xs text-muted-foreground">
                   <span className="font-medium text-primary-ink">{title}</span> · {organizationName}
                 </span>
@@ -125,7 +127,7 @@ export function AppShell({
               >
                 <span className="flex min-w-0 flex-col items-end leading-tight">
                   <span className="max-w-56 truncate text-sm font-semibold">
-                    Bienvenido, {firstName}
+                    <ShellGreeting userName={userName} />
                   </span>
                   <span className="max-w-56 truncate text-xs font-medium text-primary-ink">
                     {title}
