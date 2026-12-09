@@ -51,9 +51,10 @@ export function taskSources(home: HomeContext): string[] {
 
 /**
  * "Tareas del turno": lo que pide acción hoy, arriba de todo (auditoría,
- * U1): emergencias en curso, la entrega del turno si está visible, los
- * controles vencidos (los del Profesional, de su especialidad) y las
- * solicitudes de ingreso sin revisar.
+ * U1): emergencias en curso, las alertas del cuidado abiertas (0034), las
+ * tareas propias o del rol que tocan ahora (0036), la entrega del turno si
+ * está visible, los controles vencidos (los del Profesional, de su
+ * especialidad) y las solicitudes de ingreso sin revisar.
  */
 export async function TodayTasks({ home }: { home: HomeContext }) {
   const { context, permissions, site, today, now, current, specialty, canHandover } = home;
