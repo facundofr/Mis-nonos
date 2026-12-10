@@ -12,7 +12,7 @@ import {
   type MyTasksOptions,
 } from "@/features/tasks/queries";
 import { taskSchema } from "@/features/tasks/schemas";
-import { cancelTask, completeTask, createTask } from "@/features/tasks/service";
+import { cancelTask, completeTask, createTask, undoTaskCompletion } from "@/features/tasks/service";
 import { createDb, createPool } from "@/lib/db/client";
 import { withTenant, type TenantContext } from "@/lib/db/tenant";
 
@@ -366,6 +366,131 @@ describe("La lista de la ficha (revisión de R3)", () => {
     expect(ids).toContain(daily);
     expect(ids).toContain(recent);
     expect(ids).not.toContain(once);
+  });
+});
+
+describe("Deshacer «hecha» (0038)", () => {
+  const undo = (person: TenantContext, taskId: string, now = NOW) =>
+    withTenant(app, person, (tx) => undoTaskCompletion(tx, person, taskId, now));
+  const complete = (person: TenantContext, taskId: string, now = NOW) =>
+    withTenant(app, person, (tx) => completeTask(tx, person, taskId, now));
+  const completion = async (taskId: string) => {
+    const [row] = await owner
+      .select()
+      .from(schema.taskCompletions)
+      .where(eq(schema.taskCompletions.taskId, taskId));
+    return row!;
+  };
+  const undoAudits = (taskId: string) =>
+    owner
+      .select({ metadata: schema.auditEvents.metadata, userId: schema.auditEvents.actorUserId })
+      .from(schema.auditEvents)
+      .where(
+        and(
+          eq(schema.auditEvents.entityId, taskId),
+          eq(schema.auditEvents.action, "task.completion_undone"),
+        ),
+      );
+
+  it("quien la marcó la deshace: vuelve a estar para hacer y queda en la auditoría", async () => {
+    const lola = await resident(owner, orgA, { firstName: "Lola" });
+    const task = await create(orgA.admin, lola, { title: "Medir la glucemia" });
+    await complete(orgA.carer, task);
+    await undo(orgA.carer, task);
+
+    expect(await completion(task)).toMatchObject({
+      completedBy: orgA.carer.userId,
+      undoneBy: orgA.carer.userId,
+      undoneAt: NOW,
+    });
+    expect(await pendingFor(orgA, orgA.carer, "asistente", "2026-12-09")).toContain(
+      "Medir la glucemia",
+    );
+    const [row] = await withTenant(app, orgA.admin, (tx) =>
+      listResidentTasks(tx, lola).then((rows) => rows.filter((item) => item.id === task)),
+    );
+    expect(row).toMatchObject({ lastDoneOn: null, lastDoneById: null });
+    const [audit] = await undoAudits(task);
+    expect(audit).toMatchObject({
+      userId: orgA.carer.userId,
+      metadata: { residentId: lola, occurrenceOn: "2026-12-09", markedBySamePerson: true },
+    });
+
+    // Se vuelve a marcar: la misma fila, a nombre de quien la hizo ahora.
+    const later = new Date(NOW.getTime() + 30 * 60 * 1000);
+    await complete(orgA.psychologist, task, later);
+    expect(await completion(task)).toMatchObject({
+      completedBy: orgA.psychologist.userId,
+      completedAt: later,
+      undoneAt: null,
+      undoneBy: null,
+    });
+    expect(await pendingFor(orgA, orgA.carer, "asistente", "2026-12-09")).not.toContain(
+      "Medir la glucemia",
+    );
+    expect(await domainError(complete(orgA.carer, task))).toBe("Esa tarea ya estaba hecha.");
+  });
+
+  it("otra persona no la deshace; Administración sí", async () => {
+    const tito = await resident(owner, orgA, { firstName: "Tito" });
+    const task = await create(orgA.admin, tito, { title: "Acompañar al baño" });
+    expect(await domainError(undo(orgA.carer, task))).toBe("Esa tarea no está marcada como hecha.");
+    await complete(orgA.carer, task);
+    expect(await domainError(undo(orgA.psychologist, task))).toBe(
+      "Solo la puede deshacer quien la marcó o Administración.",
+    );
+    expect((await completion(task)).undoneAt).toBeNull();
+    await undo(orgA.admin, task);
+    expect(await completion(task)).toMatchObject({ undoneBy: orgA.admin.userId });
+    const [audit] = await undoAudits(task);
+    expect(audit!.metadata).toMatchObject({ markedBySamePerson: false });
+  });
+
+  it("solo la de ahora: la de ayer queda como estaba", async () => {
+    const pepa = await resident(owner, orgA, { firstName: "Pepa" });
+    const task = await create(orgA.admin, pepa, { title: "Cambiar de posición" });
+    await complete(orgA.carer, task);
+    const tomorrow = new Date(NOW.getTime() + 24 * 3600 * 1000);
+    expect(await domainError(undo(orgA.carer, task, tomorrow))).toBe(
+      "Esa tarea no está marcada como hecha.",
+    );
+    expect(await completion(task)).toMatchObject({ occurrenceOn: "2026-12-09", undoneAt: null });
+  });
+
+  it("la base no deja deshacer lo de otro ni dejarlo a nombre de otra persona", async () => {
+    const rita = await resident(owner, orgA, { firstName: "Rita" });
+    const task = await create(orgA.admin, rita, { title: "Dar agua" });
+    await complete(orgA.carer, task);
+    // Profesional sin care.manage, directo contra la base: la política no le muestra la fila.
+    const touched = await withTenant(app, orgA.psychologist, (tx) =>
+      tx
+        .update(schema.taskCompletions)
+        .set({ undoneAt: NOW, undoneBy: orgA.psychologist.userId })
+        .where(eq(schema.taskCompletions.taskId, task))
+        .returning({ id: schema.taskCompletions.id }),
+    );
+    expect(touched).toHaveLength(0);
+    // Quien la marcó no la puede dejar deshecha a nombre de otra persona.
+    expect(
+      await pgErrorCode(
+        withTenant(app, orgA.carer, (tx) =>
+          tx
+            .update(schema.taskCompletions)
+            .set({ undoneAt: NOW, undoneBy: orgA.admin.userId })
+            .where(eq(schema.taskCompletions.taskId, task)),
+        ),
+      ),
+    ).toBe("42501");
+    // Ni una columna a medias (la base exige quién y cuándo juntos).
+    expect(
+      await pgErrorCode(
+        owner
+          .update(schema.taskCompletions)
+          .set({ undoneAt: NOW })
+          .where(eq(schema.taskCompletions.taskId, task)),
+      ),
+    ).toBe("23514");
+    expect((await completion(task)).undoneAt).toBeNull();
   });
 });
 

@@ -4,10 +4,12 @@ import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 import * as schema from "@/db/schema";
-import { listSeen, markSeen, resetOnboarding } from "@/features/onboarding/service";
+import { listSeen, markSeen, resetOnboarding, setupProgress } from "@/features/onboarding/service";
 import { createDb, createPool } from "@/lib/db/client";
 import { withTenant, type TenantContext } from "@/lib/db/tenant";
 import { createOrganization } from "@/lib/organizations/create";
+
+import { setupOrg } from "./support/fixtures";
 
 // Guía de uso (onboarding): cada persona ve y marca solo lo suyo.
 
@@ -80,5 +82,34 @@ describe("Guía de uso", () => {
       (error: { cause?: { code?: string } }) => error.cause?.code,
     );
     expect(code).toBe("42501");
+  });
+});
+
+describe("Puesta en marcha", () => {
+  // Sin un Profesional con especialidad no hay ronda de evoluciones ni
+  // recordatorio de los jueves: es un paso de la lista (R4).
+  it("el paso de profesionales se completa con uno activo y con especialidad", async () => {
+    const org = await setupOrg(owner, "Residencia (puesta en marcha)");
+    const site = { phone: null, address: null, emergencyServicePhone: null };
+    const progress = () =>
+      withTenant(app, org.admin, (tx) =>
+        setupProgress(tx, org.organizationId, site, new Set(), "setup:catalogos"),
+      );
+    expect((await progress()).professionalsAdded).toBe(true);
+
+    const [profesional] = await owner
+      .select({ id: schema.roles.id })
+      .from(schema.roles)
+      .where(and(eq(schema.roles.key, "profesional"), isNull(schema.roles.organizationId)));
+    await owner
+      .update(schema.organizationMemberships)
+      .set({ status: "disabled" })
+      .where(
+        and(
+          eq(schema.organizationMemberships.organizationId, org.organizationId),
+          eq(schema.organizationMemberships.roleId, profesional!.id),
+        ),
+      );
+    expect((await progress()).professionalsAdded).toBe(false);
   });
 });

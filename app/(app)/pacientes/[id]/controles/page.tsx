@@ -29,6 +29,7 @@ import { getSiteContext } from "@/lib/site/server";
 import { formatDateTime } from "@/lib/time/format";
 
 import { ResolveAlertForm, VoidVitalSignForm } from "./vitals-forms";
+import { PageTip } from "../../../guia/page-tip";
 
 export const metadata: Metadata = { title: "Controles" };
 
@@ -177,6 +178,7 @@ export default async function VitalsPage({
           ) : undefined
         }
       />
+      <PageTip context={context} tip="controles" />
       {query.anulado ? (
         <Notice tone="success">Control anulado. Si hacía falta, cargalo de nuevo.</Notice>
       ) : null}

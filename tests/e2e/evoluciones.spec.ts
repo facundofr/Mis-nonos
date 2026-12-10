@@ -85,6 +85,18 @@ test("un kinesiólogo hace su ronda, la psicóloga la lee y Administración ve e
   await shot(kine, "4-guardada-siguiente");
   await kine.getByRole("link", { name: "Siguiente: Héctor Benítez · Hab. 7" }).click();
   await kine.getByLabel(/^Evolución de Kinesiología/).fill("Dolor lumbar leve. Movilidad pasiva.");
+  // Una tarea sin salir de la evolución (R4): lo escrito no se pierde.
+  await kine.locator("summary", { hasText: "Crear una tarea para Héctor Benítez" }).click();
+  await kine.getByLabel("Qué hay que hacer").fill("Calor local en la zona lumbar");
+  await kine.getByLabel("Quién la hace").selectOption({ label: "Asistente" });
+  await kine.getByRole("button", { name: "Crear tarea" }).click();
+  await expect(
+    kine.getByText("Tarea creada: le aparece a quien la hace en «Tareas del turno»."),
+  ).toBeVisible();
+  await expect(kine.getByLabel("Qué hay que hacer")).toHaveValue("");
+  await expect(kine.getByLabel(/^Evolución de Kinesiología/)).toHaveValue(
+    "Dolor lumbar leve. Movilidad pasiva.",
+  );
   await kine.getByRole("button", { name: "Guardar evolución" }).click();
   await expect(kine.getByText("No te falta nadie esta semana. ¡Ronda completa!")).toBeVisible();
   await expect(kine.getByRole("heading", { name: /Ya evolucionados/ })).toContainText("(2)");

@@ -148,9 +148,16 @@ export const taskCompletions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow(),
+    // Deshacer «hecha» (docs/decisions/0038): la marca queda sin efecto. Si
+    // después se hace, la misma fila se vuelve a marcar (la clave única de
+    // 0060 no cambia, así la versión anterior de la app sigue andando). El
+    // historial completo queda en la auditoría.
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    undoneBy: uuid("undone_by").references(() => users.id, { onDelete: "restrict" }),
   },
   (t) => [
     unique("task_completions_occurrence_unique").on(t.taskId, t.occurrenceOn),
+    check("task_completions_undone_check", sql`(${t.undoneAt} is null) = (${t.undoneBy} is null)`),
     foreignKey({
       name: "task_completions_task_organization_fk",
       columns: [t.taskId, t.organizationId],
@@ -165,6 +172,15 @@ export const taskCompletions = pgTable(
       for: "insert",
       to: appRole,
       withCheck: sql`${inOrg} and ${systemOr("tasks.complete")}`,
+    }),
+    // Se toca para deshacer (quien la marcó, o quien gestiona el cuidado) y
+    // para volver a marcar una deshecha (cualquiera con tasks.complete).
+    pgPolicy("task_completions_update", {
+      for: "update",
+      to: appRole,
+      using: sql`${inOrg} and ${systemOr("tasks.complete")} and (undone_at is not null or completed_by = (select app.current_user_id()) or (select app.current_user_can('care.manage')))`,
+      // Queda a nombre de quien actúa: al deshacer, undone_by; al volver a marcar, completed_by.
+      withCheck: sql`${inOrg} and ${systemOr("tasks.complete")} and ((select app.current_user_id()) is null or (undone_at is null and completed_by = (select app.current_user_id())) or (undone_at is not null and undone_by = (select app.current_user_id())))`,
     }),
   ],
 );

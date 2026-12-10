@@ -65,8 +65,10 @@
 
 - Sin vencimiento ni avisos: una tarea no hecha no avisa a nadie; deja de
   aparecer cuando termina el día o el turno.
-- No se puede deshacer «Marcar hecha» (no hay UPDATE ni DELETE): si fue un
-  error, queda en el registro.
+- ~~No se puede deshacer «Marcar hecha».~~ Desde R4 se deshace: quien la
+  marcó o `care.manage`, solo la de ahora (0038).
+- En la pantalla de evolución ya no es un enlace: el formulario se
+  despliega ahí mismo (0038).
 - Sin turnos configurados en la sede, solo hay tareas de todo el día.
 - Una tarea de un paciente internado fuera no aparece en «Tareas del turno»
   (no está en la residencia), pero sí en su ficha.

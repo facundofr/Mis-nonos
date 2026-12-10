@@ -18,6 +18,7 @@ import { getDb } from "@/lib/db";
 import { getSiteContext } from "@/lib/site/server";
 
 import { MonthPicker } from "../fichaje/history-ui";
+import { PageTip } from "../guia/page-tip";
 
 export const metadata: Metadata = { title: "Indicadores" };
 
@@ -57,6 +58,7 @@ export default async function IndicatorsPage({ searchParams }: PageProps<"/indic
         description="Los números del mes de la residencia, para la dirección. Sin datos de pacientes."
         back={{ href: "/mas", label: "Más" }}
       />
+      <PageTip context={context} tip="indicadores" />
       <MonthPicker month={month} basePath="/indicadores" current={current} />
 
       <section aria-label="Resumen del mes" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

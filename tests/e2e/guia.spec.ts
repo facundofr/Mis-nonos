@@ -38,9 +38,9 @@ test("Administración: bienvenida, lista de puesta en marcha y consejos", async 
 
   // Puesta en marcha: se completa con los datos reales.
   const setup = page.getByRole("region", { name: /Puesta en marcha/ });
-  await expect(setup.getByRole("heading", { name: "Puesta en marcha · 0 de 5" })).toBeVisible();
+  await expect(setup.getByRole("heading", { name: "Puesta en marcha · 0 de 6" })).toBeVisible();
   await setup.getByRole("button", { name: "Ya los revisé" }).click();
-  await expect(setup.getByRole("heading", { name: "Puesta en marcha · 1 de 5" })).toBeVisible();
+  await expect(setup.getByRole("heading", { name: "Puesta en marcha · 1 de 6" })).toBeVisible();
 
   // Consejo de la primera vez en Pacientes.
   await page.goto("/pacientes");
@@ -86,6 +86,8 @@ test("Asistente: la bienvenida muestra solo lo que puede hacer", async ({ page, 
   expect(titles).toEqual([
     "Te damos la bienvenida, Marta",
     "Pacientes y emergencia",
+    "Tareas del turno",
+    "Fichaje",
     "Cuidamos los datos",
   ]);
   await welcome.getByRole("button", { name: "Empezar" }).click();

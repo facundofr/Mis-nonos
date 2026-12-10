@@ -6,8 +6,8 @@ import { admitResident } from "./support/residents";
 // Controles, alertas y tareas (B2, A4 y B4 del roadmap; docs/decisions 0033,
 // 0034 y 0036): un control fuera de rango dispara una alerta (la crea el
 // worker) que Administración ve en Inicio y revisa; después crea una tarea
-// para sí misma y la marca hecha. Necesita el worker corriendo. Datos
-// ficticios.
+// para sí misma, la marca hecha, la deshace (0038) y la vuelve a marcar.
+// Necesita el worker corriendo. Datos ficticios.
 
 const residentIdOf = (url: string) => /\/pacientes\/([0-9a-f-]+)/.exec(url)?.[1] ?? "";
 
@@ -84,6 +84,15 @@ test("un control fuera de rango avisa en Inicio; una tarea se crea y se marca he
   await expect(page.getByText("Tarea marcada como hecha.")).toBeVisible();
   await expect(page.getByText("Hecha", { exact: true })).toBeVisible();
   await expect(page.getByText(/por Laura Pereyra a las/)).toBeVisible();
+
+  // Si fue un error, se deshace (0038): vuelve a estar para hacer, también en Inicio.
+  await page.getByRole("button", { name: "Deshacer «hecha»: Cambiar de posición" }).click();
+  await expect(page.getByText("Listo: la tarea vuelve a estar para hacer.")).toBeVisible();
+  await page.goto("/inicio");
+  await expect(task).toBeVisible();
+  await task.click();
+  await page.getByRole("button", { name: "Marcar hecha: Cambiar de posición" }).click();
+  await expect(page.getByText("Tarea marcada como hecha.")).toBeVisible();
 
   // Hecha hoy: ya no pide acción.
   await page.goto("/inicio");

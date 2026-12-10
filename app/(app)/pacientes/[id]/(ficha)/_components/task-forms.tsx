@@ -8,7 +8,12 @@ import { Input } from "@/components/ui/input";
 import { RequestIdField } from "@/components/ui/request-id-field";
 import type { FormState } from "@/lib/forms";
 
-import { cancelTaskAction, completeTaskAction, createTaskAction } from "./task-actions";
+import {
+  cancelTaskAction,
+  completeTaskAction,
+  createTaskAction,
+  undoTaskCompletionAction,
+} from "./task-actions";
 
 // TASK_TITLE_MAX_LENGTH y TASK_NOTES_MAX_LENGTH (db/schema/tasks.ts): no se
 // importan para no sumar el esquema al cliente.
@@ -21,21 +26,30 @@ export function TaskForm({
   shifts,
   people,
   roles,
+  stay = false,
 }: {
   residentId: string;
   today: string;
   shifts: { id: string; name: string }[];
   people: { userId: string; name: string; roleName: string }[];
   roles: { roleId: string; name: string }[];
+  /** En la pantalla de evolución: no se va de la página y queda listo para otra (R4). */
+  stay?: boolean;
 }) {
   const [state, action] = useActionState<FormState, FormData>(
-    createTaskAction.bind(null, residentId),
+    createTaskAction.bind(null, residentId, stay ? "evolucion" : "ficha"),
     null,
   );
   const value = (key: string, fallback = "") => state?.values?.[key] ?? fallback;
   const error = (key: string) => state?.fieldErrors?.[key];
   return (
-    <form action={action} className="flex flex-col gap-4" noValidate>
+    // Con cada tarea creada, un formulario nuevo: vacío y con otro id de reintento.
+    <form
+      key={state?.values?.createdId ?? "nueva"}
+      action={action}
+      className="flex flex-col gap-4"
+      noValidate
+    >
       <RequestIdField />
       <FormMessage state={state} />
       <Field id="taskTitle" label="Qué hay que hacer" required error={error("title")}>
@@ -138,6 +152,28 @@ export function CompleteTaskButton({ taskId, title }: { taskId: string; title: s
         aria-label={`Marcar hecha: ${title}`}
       >
         Marcar hecha
+      </SubmitButton>
+    </form>
+  );
+}
+
+/** Deshacer «hecha» (0038): discreto, para no tocarlo sin querer. */
+export function UndoCompletionButton({ taskId, title }: { taskId: string; title: string }) {
+  const [state, action] = useActionState<FormState, FormData>(
+    undoTaskCompletionAction.bind(null, taskId),
+    null,
+  );
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <FormMessage state={state} />
+      <SubmitButton
+        variant="ghost"
+        size="md"
+        pendingLabel="Deshaciendo…"
+        className="self-start px-2 text-muted-foreground underline underline-offset-4"
+        aria-label={`Deshacer «hecha»: ${title}`}
+      >
+        Deshacer
       </SubmitButton>
     </form>
   );

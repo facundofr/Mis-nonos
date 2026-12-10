@@ -11,12 +11,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { lastEncounterOf, listSnippets, mySpecialty } from "@/features/care/queries";
 import { fullName } from "@/features/residents/format";
 import { getResident, listAllergies } from "@/features/residents/queries";
+import { taskAssigneeOptions } from "@/features/tasks/queries";
 import { inTenant } from "@/lib/actions";
 import { getPermissions, requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 import { formatDateKey } from "@/lib/time/format";
 import { localDateKey, startOfLocalWeek, toLocal } from "@/lib/time/zoned";
 
+import { TaskForm } from "../../pacientes/[id]/(ficha)/_components/task-forms";
 import { EvolutionForm } from "../evolution-form";
 
 export const metadata: Metadata = { title: "Evolucionar" };
@@ -32,7 +34,7 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
   const context = await requirePermission("care.record");
   const { residentId } = await params;
   if (!z.uuid().safeParse(residentId).success) notFound();
-  const [{ site }, permissions] = await Promise.all([
+  const [{ site, today, shifts }, permissions] = await Promise.all([
     getSiteContext(context),
     getPermissions(context),
   ]);
@@ -49,6 +51,11 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
       last: await lastEncounterOf(tx, { residentId, specialtyId: specialty.id }),
       // Las frases frecuentes activas de su especialidad (D14).
       snippets: await listSnippets(tx, { specialtyId: specialty.id, activeOnly: true }),
+      // Para crear una tarea sin salir de acá (B4, 0036; R4).
+      taskAssignees:
+        permissions.has("tasks.manage") && ["active", "hospitalized"].includes(resident.status)
+          ? await taskAssigneeOptions(tx)
+          : null,
     };
   });
   // Sin especialidad, la ronda explica qué falta.
@@ -176,14 +183,23 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
         />
       )}
 
-      {/* Tareas con responsable (B4, 0036): se crean en la ficha, con el formulario completo. */}
-      {!inactive && permissions.has("tasks.manage") ? (
-        <Link
-          href={`/pacientes/${residentId}?tab=tareas#nueva-tarea` as Route}
-          className="flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
-        >
-          ¿Hace falta que alguien haga algo? Crear una tarea para {name}
-        </Link>
+      {/* Tareas con responsable (B4, 0036): se crean acá mismo, sin perder la evolución (R4). */}
+      {!inactive && data.taskAssignees ? (
+        <details id="nueva-tarea" className="group rounded-[14px] border bg-card">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-sm font-medium text-primary-ink underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+            ¿Hace falta que alguien haga algo? Crear una tarea para {name}
+          </summary>
+          <div className="px-4 pb-4">
+            <TaskForm
+              residentId={residentId}
+              today={today}
+              shifts={shifts.map((shift) => ({ id: shift.id, name: shift.name }))}
+              people={data.taskAssignees.people}
+              roles={data.taskAssignees.roles}
+              stay
+            />
+          </div>
+        </details>
       ) : null}
     </div>
   );

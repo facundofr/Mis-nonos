@@ -27,8 +27,9 @@ export interface TaskRow {
   assigneeName: string;
   createdBy: string;
   createdAt: Date;
-  /** La última vez que se hizo (fecha de la tarea), quién y cuándo. */
+  /** La última vez que se hizo (fecha de la tarea), quién y cuándo. Lo deshecho no cuenta. */
   lastDoneOn: string | null;
+  lastDoneById: string | null;
   lastDoneByName: string | null;
   lastDoneAt: Date | null;
 }
@@ -46,6 +47,7 @@ export async function listResidentTasks(tx: Transaction, residentId: string): Pr
       completedBy: sql<string>`${schema.taskCompletions.completedBy}`.as("last_done_by"),
     })
     .from(schema.taskCompletions)
+    .where(isNull(schema.taskCompletions.undoneAt))
     .orderBy(schema.taskCompletions.taskId, desc(schema.taskCompletions.occurrenceOn))
     .as("last_done");
   const rows = await tx
@@ -65,6 +67,7 @@ export async function listResidentTasks(tx: Transaction, residentId: string): Pr
       createdBy: schema.tasks.createdBy,
       createdAt: schema.tasks.createdAt,
       lastDoneOn: last.occurrenceOn,
+      lastDoneById: last.completedBy,
       lastDoneAt: last.completedAt,
       lastDoneByName: completer.name,
     })
@@ -80,7 +83,7 @@ export async function listResidentTasks(tx: Transaction, residentId: string): Pr
         isNull(schema.tasks.cancelledAt),
         // Las de una vez, hechas hace más de 7 días, ya no ocupan lugar: si
         // no, con el tiempo dejarían afuera de las 100 a las que se repiten.
-        sql`(${schema.tasks.recurrence} <> 'once' or not exists (select 1 from task_completions c where c.task_id = ${schema.tasks.id} and c.completed_at < now() - interval '7 days'))`,
+        sql`(${schema.tasks.recurrence} <> 'once' or not exists (select 1 from task_completions c where c.task_id = ${schema.tasks.id} and c.undone_at is null and c.completed_at < now() - interval '7 days'))`,
       ),
     )
     .orderBy(desc(schema.tasks.createdAt), desc(schema.tasks.id))
@@ -127,7 +130,7 @@ function myPendingTasks(options: MyTasksOptions): SQL {
     sql`(${schema.tasks.recurrence} = 'daily'
       or (${schema.tasks.recurrence} = 'once' and ${schema.tasks.startsOn} = ${occurrence})
       or (${schema.tasks.recurrence} = 'weekly' and extract(dow from ${schema.tasks.startsOn}) = extract(dow from ${occurrence})))`,
-    sql`not exists (select 1 from task_completions c where c.task_id = ${schema.tasks.id} and c.occurrence_on = ${occurrence})`,
+    sql`not exists (select 1 from task_completions c where c.task_id = ${schema.tasks.id} and c.occurrence_on = ${occurrence} and c.undone_at is null)`,
   )!;
 }
 

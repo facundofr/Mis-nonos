@@ -81,6 +81,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "care_team.removed": "Quitó a un profesional del equipo tratante",
   "task.created": "Creó una tarea",
   "task.completed": "Marcó una tarea como hecha",
+  "task.completion_undone": "Deshizo «hecha» en una tarea",
   "task.cancelled": "Canceló una tarea",
   "emergency.recorded": "Registró una emergencia",
   "emergency.closed": "Cerró una emergencia",

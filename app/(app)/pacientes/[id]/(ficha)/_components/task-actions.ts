@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { cancelTaskSchema, taskSchema } from "@/features/tasks/schemas";
-import { cancelTask, completeTask, createTask } from "@/features/tasks/service";
+import { cancelTask, completeTask, createTask, undoTaskCompletion } from "@/features/tasks/service";
 import { inTenant, runAction } from "@/lib/actions";
 import { clientRequestIdFrom, fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
 
@@ -14,9 +14,14 @@ const id = z.uuid();
 const tasksTab = (residentId: string, notice: string) =>
   `/pacientes/${residentId}?tab=tareas&tarea=${notice}#tareas` as Route;
 
-/** Crear una tarea desde la ficha (B4, 0036). */
+/**
+ * Crear una tarea (B4, 0036). Desde la ficha vuelve a la pestaña Tareas;
+ * desde la pantalla de evolución se queda ahí (R4), para no perder la
+ * evolución a medio escribir, y el formulario queda listo para otra.
+ */
 export async function createTaskAction(
   residentId: string,
+  from: "ficha" | "evolucion",
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
@@ -27,18 +32,24 @@ export async function createTaskAction(
   const result = await runAction(
     "tasks.manage",
     async (context) => {
-      await inTenant(context, (tx) =>
+      const createdId = await inTenant(context, (tx) =>
         createTask(tx, context.tenant, {
           ...parsed.data,
           residentId,
           clientRequestId: clientRequestIdFrom(formData),
         }),
       );
-      return { success: "ok" };
+      return { success: "ok", values: { createdId } };
     },
     { values },
   );
-  if (result?.success) redirect(tasksTab(residentId, "creada"));
+  if (result?.success) {
+    if (from !== "evolucion") redirect(tasksTab(residentId, "creada"));
+    return {
+      success: "Tarea creada: le aparece a quien la hace en «Tareas del turno».",
+      values: result.values,
+    };
+  }
   return result;
 }
 
@@ -55,6 +66,24 @@ export async function completeTaskAction(
     return { success: "ok" };
   });
   if (result?.success) redirect(tasksTab(residentId, "hecha"));
+  return result;
+}
+
+/** Deshacer «hecha» si fue un error (0038): quien la marcó o care.manage. */
+export async function undoTaskCompletionAction(
+  taskId: string,
+  _previous: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  if (!id.safeParse(taskId).success) return { error: "Tarea inválida." };
+  let residentId = "";
+  const result = await runAction("tasks.complete", async (context) => {
+    ({ residentId } = await inTenant(context, (tx) =>
+      undoTaskCompletion(tx, context.tenant, taskId),
+    ));
+    return { success: "ok" };
+  });
+  if (result?.success) redirect(tasksTab(residentId, "deshecha"));
   return result;
 }
 

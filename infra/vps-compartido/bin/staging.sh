@@ -7,6 +7,8 @@
 #   staging.sh desplegar <commit>    imagen del commit, migraciones y arranque
 #   staging.sh datos                 residencia sintética para entrar a mirar
 #   staging.sh probar-copias         copia a S3 (WAL-G + restic) y restauración completa
+#   staging.sh e2e <repo> [args]     e2e de Playwright contra staging desde un checkout
+#                                    con node_modules (envolver con flock ~/wt/.pesado.lock)
 #   staging.sh estado | logs | bajar | subir
 #
 # Los emails quedan en Mailpit (http://127.0.0.1:8026). Ver README.md.
@@ -235,14 +237,47 @@ probar_copias() {
   rm -f "/tmp/staging-restaurada-$$.txt" "/tmp/staging-actual-$$.txt"
 }
 
+# El 2FA de los roles con privilegios (0018): las e2e lo necesitan prendido.
+con_2fa() {
+  sed -i "s/^REQUIRE_PRIVILEGED_2FA=.*/REQUIRE_PRIVILEGED_2FA=$1/" "$SECRETOS/app.env"
+  compose up -d app worker >/dev/null 2>&1
+  esperar_listo >/dev/null
+}
+
+# e2e contra staging (R4): carga e2e.env y el secreto de firma de staging
+# (lo usa la prueba del QR que cambia) sin mostrarlos, prende el 2FA y, al
+# terminar (pasen o no), lo deja como estaba.
+e2e() {
+  local repo=${1:-}
+  if [ -z "$repo" ] || [ ! -d "$repo/node_modules" ]; then
+    echo "Uso: staging.sh e2e <carpeta del repo con node_modules> [args de playwright]" >&2
+    exit 1
+  fi
+  shift
+  # Global: la trap corre al salir del script, cuando la función ya terminó.
+  E2E_2FA_ANTES=$(sed -n 's/^REQUIRE_PRIVILEGED_2FA=//p' "$SECRETOS/app.env")
+  trap 'con_2fa "${E2E_2FA_ANTES:-false}"; echo "2FA de staging otra vez en ${E2E_2FA_ANTES:-false}."' EXIT
+  con_2fa true
+  (
+    set -a
+    # shellcheck source=/dev/null
+    source "$SECRETOS/e2e.env"
+    BETTER_AUTH_SECRET=$(sed -n 's/^BETTER_AUTH_SECRET=//p' "$SECRETOS/app.env" | sed 's/^"//; s/"$//')
+    set +a
+    cd "$repo"
+    E2E_EXTERNAL_SERVER=1 E2E_CHANNEL="${E2E_CHANNEL:-chrome}" corepack pnpm exec playwright test "$@"
+  )
+}
+
 case "${1:-}" in
   preparar) preparar ;;
   desplegar) desplegar "${2:-}" ;;
   datos) datos ;;
   probar-copias) probar_copias ;;
+  e2e) shift; e2e "$@" ;;
   estado) compose ps ;;
   logs) compose logs --since "${2:-30m}" app worker ;;
   bajar) compose stop ;;
   subir) compose up -d && esperar_listo ;;
-  *) sed -n '2,12p' "$0"; exit 1 ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
 esac

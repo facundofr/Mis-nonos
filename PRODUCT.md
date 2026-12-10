@@ -70,8 +70,10 @@ y con el piloto, no se supone.
   alertas por reglas (baja de peso, emergencias repetidas y controles fuera
   de rango) para Master y Administración (0034), equipo tratante por
   paciente y ronda del Profesional con sus pacientes asignados (0035),
-  tareas con responsable, turno y repetición (0036),
-  avisos dentro de la app y por email, registro de cambios y guía de uso.
+  tareas con responsable, turno y repetición, que se crean también desde la
+  evolución y se deshacen si se marcaron por error (0036 y 0038),
+  avisos dentro de la app y por email, registro de cambios y guía de uso
+  según el rol (0038).
 - Se quitaron el abono, las novedades y la sección Enfermería (decisión
   0024). El traspaso de turno está oculto y no abre ni por URL (0023 y
   0028).

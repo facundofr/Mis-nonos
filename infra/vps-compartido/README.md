@@ -54,7 +54,7 @@ Antes de un cambio con migraciones, corré primero `~/bin/mis-nonos/prueba-resta
 
 **Entrar desde tu computadora:** `ssh -L 3401:127.0.0.1:3401 -L 8026:127.0.0.1:8026 <vps>`, y abrir `http://localhost:3401`. Los emails se ven en `http://localhost:8026`.
 
-**e2e contra staging:** `set -a; . ~/residencia360-staging-secrets/e2e.env; set +a`, y después Playwright. Las e2e exigen `REQUIRE_PRIVILEGED_2FA=true`, y staging copia el valor de producción (`false`, decisión 0018): para correrlas se cambia en `app.env` de staging, `staging.sh subir`, y al terminar se vuelve a `false`.
+**e2e contra staging:** `flock ~/wt/.pesado.lock ~/bin/mis-nonos/staging.sh e2e <checkout del repo con node_modules> [args de playwright]`. Carga `e2e.env` y el secreto de firma de staging (la prueba del QR que cambia firma un código viejo) sin mostrarlos, prende `REQUIRE_PRIVILEGED_2FA` (las e2e lo exigen; staging copia el `false` de producción, decisión 0018) y al terminar, pasen o no, lo deja como estaba. El checkout tiene que estar en el mismo commit que staging.
 
 **Emails de staging:** Mailpit atiende STARTTLS, como el SMTP de producción (la app en modo producción no manda emails sin cifrar). `staging.sh preparar` crea el certificado de prueba en `mailpit-tls/` de la carpeta de secretos. En un staging creado antes de esto: `staging.sh preparar` (solo crea el certificado), `SMTP_SECURITY=starttls` en `app.env`, `E2E_MAILPIT_URL=http://localhost:8026` en `e2e.env` y `staging.sh subir`.
 
