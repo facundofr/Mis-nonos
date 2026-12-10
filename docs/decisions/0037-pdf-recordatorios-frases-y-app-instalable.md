@@ -32,7 +32,10 @@
    Los emails no llevan nombres ni datos de pacientes: dicen cuántos faltan
    y llevan el enlace a la app. La tabla `weekly_reminders` guarda una fila
    por persona, tipo y semana, con clave única. Así, un reintento o una
-   segunda corrida en la misma semana no repite el aviso ni el email.
+   segunda corrida en la misma semana no repite el aviso ni el email. Hay
+   una excepción: si la base se cae justo después de que el email salió y
+   antes de anotarlo, el reintento lo vuelve a mandar. La entrega es «al
+   menos una vez», y es aceptable para un recordatorio.
    Desde 0035, el jueves cuenta solo a los pacientes asignados a quien los
    tiene.
 

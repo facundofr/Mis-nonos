@@ -173,10 +173,10 @@ async function registerQueues(
     QUEUES.evaluateCareAlerts.name,
     safe(logger, QUEUES.evaluateCareAlerts.name, async (jobs: { data: DomainEventJobData }[]) => {
       for (const job of jobs) {
-        const created = await withSystemTenant(appDb, job.data.organizationId, (tx) =>
+        const changed = await withSystemTenant(appDb, job.data.organizationId, (tx) =>
           evaluateCareAlertEvent(tx, job.data),
         );
-        logger.debug({ created: created.length }, "Reglas de alerta revisadas");
+        logger.debug({ type: job.data.type, alerts: changed.length }, "Reglas de alerta revisadas");
       }
     }),
   );

@@ -6,7 +6,11 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as schema from "@/db/schema";
 import { findKioskSite } from "@/features/attendance/kiosk";
 import { recentRecords } from "@/features/attendance/queries";
-import { deriveAttendanceQrKey, signRotatingCode } from "@/features/attendance/rotating-code";
+import {
+  deriveAttendanceQrKey,
+  signRotatingCode,
+  signScanTicket,
+} from "@/features/attendance/rotating-code";
 import {
   EXPIRED_CODE_MESSAGE,
   INVALID_TOKEN_MESSAGE,
@@ -219,6 +223,59 @@ describe("fichar con el QR que cambia (criterio de aceptación de C7)", () => {
       record(orgA.professional, orgA, edge, new Date("2026-12-09T10:01:00Z")),
     ).rejects.toThrow(EXPIRED_CODE_MESSAGE);
     expect(await recordsOf(orgA.professional, orgA)).toEqual([]);
+  });
+
+  // Revisión de R3: el código se juzga cuando se abrió /fichar (comprobante
+  // firmado por la página), no al tocar el botón.
+  it("con el comprobante de la página, tardar en tocar no hace vencer el código", async () => {
+    const late = await member(orgA.organizationId, "Rita Lenta", "asistente");
+    const issued = new Date("2026-12-09T12:00:00Z");
+    const code = await screenCode(orgA, issued);
+    const openedAt = issued.getTime() + 25_000;
+    const tap = new Date(issued.getTime() + 95_000);
+    const ticket = signScanTicket(qrKey, { userId: late.userId, code, openedAt });
+    const tapWith = (who: TenantContext, scan: { openedAt: number; ticket: string } | null) =>
+      withTenant(app, who, (tx) =>
+        recordAttendance(tx, who, { siteId: orgA.siteId, token: code, qrKey, scan }, tap),
+      );
+
+    // Sin comprobante, a los 95 s el código venció.
+    await expect(tapWith(late, null)).rejects.toThrow(EXPIRED_CODE_MESSAGE);
+    // El comprobante de otra persona, o con otro momento, no sirve.
+    await expect(tapWith(orgA.professional, { openedAt, ticket })).rejects.toThrow(
+      EXPIRED_CODE_MESSAGE,
+    );
+    await expect(tapWith(late, { openedAt: openedAt - 20_000, ticket })).rejects.toThrow(
+      EXPIRED_CODE_MESSAGE,
+    );
+    // Abrir /fichar con el código ya vencido no da un comprobante que valga.
+    const staleOpen = issued.getTime() + 70_000;
+    const stale = signScanTicket(qrKey, { userId: late.userId, code, openedAt: staleOpen });
+    await expect(tapWith(late, { openedAt: staleOpen, ticket: stale })).rejects.toThrow(
+      EXPIRED_CODE_MESSAGE,
+    );
+    expect(await recordsOf(late, orgA)).toEqual([]);
+
+    // Con el suyo, registra.
+    expect((await tapWith(late, { openedAt, ticket })).kind).toBe("in");
+  });
+
+  it("el comprobante vence a los 5 minutos de abrir la página", async () => {
+    const late = await member(orgA.organizationId, "Rita Tardía", "asistente");
+    const issued = new Date("2026-12-09T13:00:00Z");
+    const code = await screenCode(orgA, issued);
+    const openedAt = issued.getTime() + 10_000;
+    const ticket = signScanTicket(qrKey, { userId: late.userId, code, openedAt });
+    await expect(
+      withTenant(app, late, (tx) =>
+        recordAttendance(
+          tx,
+          late,
+          { siteId: orgA.siteId, token: code, qrKey, scan: { openedAt, ticket } },
+          new Date(openedAt + 5 * 60_000 + 1_000),
+        ),
+      ),
+    ).rejects.toThrow(EXPIRED_CODE_MESSAGE);
   });
 
   it("un código de otra residencia no permite fichar", async () => {

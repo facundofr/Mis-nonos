@@ -136,5 +136,14 @@ export async function voidVitalSign(
     siteId: row.siteId,
     metadata: { residentId: row.residentId },
   });
+  // El worker cierra las alertas que generó este control (0034): quien anula
+  // puede ser un Profesional, que no revisa alertas.
+  await emitDomainEvent(tx, actor, {
+    type: "vitals.voided",
+    entityType: "vital_sign",
+    entityId: vitalSignId,
+    siteId: row.siteId,
+    payload: { residentId: row.residentId },
+  });
   return { residentId: row.residentId };
 }

@@ -40,7 +40,12 @@ export function VitalsChart({
   timeZone: string;
 }) {
   const range = rangeKey ? (REFERENCE_RANGES[rangeKey] ?? null) : null;
-  const geometry = buildChart(series as ChartSeries[], range);
+  // Cada serie marca sus puntos con su propio rango (la presión máxima y la
+  // mínima tienen rangos distintos); la franja, solo con una serie.
+  const geometry = buildChart(
+    series.map((item) => ({ ...item, range: REFERENCE_RANGES[item.key] ?? null })) as ChartSeries[],
+    range,
+  );
   const summaries = series.map((item) => ({
     key: item.key,
     summary: summarizeSeries(item.points, REFERENCE_RANGES[item.key] ?? null),
@@ -118,9 +123,9 @@ export function VitalsChart({
               strokeLinejoin="round"
               className={SERIES_CLASSES[index % 2]}
             />
-            {item.dots.map((dot) => (
+            {item.dots.map((dot, dotIndex) => (
               <circle
-                key={`${dot.at.getTime()}-${dot.value}`}
+                key={dotIndex}
                 cx={dot.x}
                 cy={dot.y}
                 r={dot.outOfRange ? 5 : 3.5}
@@ -179,11 +184,11 @@ export function VitalsChart({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => {
+              {rows.map((row, rowIndex) => {
                 const rowRange = REFERENCE_RANGES[row.key];
                 const out = rowRange && (row.value < rowRange.min || row.value > rowRange.max);
                 return (
-                  <tr key={`${row.key}-${row.at.getTime()}-${row.value}`} className="border-t">
+                  <tr key={`${row.key}-${rowIndex}`} className="border-t">
                     <td className="py-1.5 pr-3 tabular-nums">{formatDateTime(row.at, timeZone)}</td>
                     {series.length > 1 ? (
                       <td className="py-1.5 pr-3">{VITALS[row.key].short}</td>

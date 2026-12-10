@@ -199,6 +199,37 @@ describe("gráfico", () => {
     expect(geometry.xTicks).toHaveLength(3);
   });
 
+  // Revisión de R3: en la presión (dos series, sin franja) cada serie marca
+  // sus puntos con su propio rango.
+  it("con dos series, marca los puntos fuera del rango de cada una", () => {
+    const geometry = buildChart(
+      [
+        {
+          key: "systolic",
+          range: { min: 90, max: 140 },
+          points: [
+            { at: day(1), value: 120 },
+            { at: day(2), value: 180 },
+          ],
+        },
+        {
+          key: "diastolic",
+          range: { min: 60, max: 90 },
+          points: [
+            { at: day(1), value: 80 },
+            { at: day(2), value: 110 },
+          ],
+        },
+      ],
+      null,
+    );
+    expect(geometry.band).toBeNull();
+    expect(geometry.series.map((line) => line.dots.map((dot) => dot.outOfRange))).toEqual([
+      [false, true],
+      [false, true],
+    ]);
+  });
+
   it("con un solo control y sin rango, lo centra y no hay franja", () => {
     const geometry = buildChart([{ key: "weightKg", points: [{ at: day(1), value: 70 }] }], null);
     expect(geometry.band).toBeNull();

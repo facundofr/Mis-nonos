@@ -7,6 +7,8 @@ import {
   isAttendanceCodeFormat,
   ROTATING_CODE_MAX_AGE_MS,
   signRotatingCode,
+  signScanTicket,
+  verifyScanTicket,
 } from "@/features/attendance/rotating-code";
 
 // QR de fichaje que cambia (docs/decisions/0030). Datos ficticios.
@@ -101,5 +103,27 @@ describe("QR que cambia: qué código vale en cada modo", () => {
     expect(attendanceCodeStatus(rotating, code, { key, now: after(61_000) })).toBe("expired");
     // Sin la clave, ningún código que cambia vale.
     expect(attendanceCodeStatus(rotating, code, { key: null, now: issued })).toBe("invalid");
+  });
+});
+
+describe("comprobante de escaneo", () => {
+  const key = deriveAttendanceQrKey("otra-clave-de-prueba-".repeat(2));
+  const input = { userId: "u-1", code: "1765281600.abc", openedAt: 1_765_281_625_000 };
+
+  it("vale solo para la misma persona, código y momento", () => {
+    const ticket = signScanTicket(key, input);
+    expect(verifyScanTicket(key, { ...input, ticket })).toBe(true);
+    expect(verifyScanTicket(key, { ...input, userId: "u-2", ticket })).toBe(false);
+    expect(verifyScanTicket(key, { ...input, code: "1765281600.xyz", ticket })).toBe(false);
+    expect(verifyScanTicket(key, { ...input, openedAt: input.openedAt - 1, ticket })).toBe(false);
+  });
+
+  it("no vale con otra clave, tocado o con un momento que no es un número entero", () => {
+    const ticket = signScanTicket(key, input);
+    const other = deriveAttendanceQrKey("clave-distinta-de-prueba-".repeat(2));
+    expect(verifyScanTicket(other, { ...input, ticket })).toBe(false);
+    expect(verifyScanTicket(key, { ...input, ticket: ticket.slice(0, -1) + "A" })).toBe(false);
+    expect(verifyScanTicket(key, { ...input, ticket: "" })).toBe(false);
+    expect(verifyScanTicket(key, { ...input, openedAt: Number.NaN, ticket })).toBe(false);
   });
 });

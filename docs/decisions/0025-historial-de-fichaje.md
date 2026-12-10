@@ -41,6 +41,11 @@ del mes elegido (`/api/fichaje/horas-csv?mes=AAAA-MM`):
    como el historial) y renglones CRLF. Un nombre que empieza con `=`,
    `+`, `-` o `@` va con un apóstrofo adelante, para que Excel no lo tome
    como una fórmula.
+   - **Redondeo** (revisión de R3, 10/12/2026): el total del mes redondea
+     los minutos exactos del mes, igual que el historial de la pantalla.
+     Por eso puede diferir en algunas centésimas de la suma de los días,
+     que se redondean cada uno. Se prefiere que el CSV coincida con la
+     pantalla.
 3. **Solo con `attendance.read`** (quien ya ve el historial). Cada descarga
    queda en la auditoría (`attendance.hours_exported`) con el mes y cuántas
    personas, sin nombres ni horas.

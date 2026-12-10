@@ -84,7 +84,10 @@ export const QUEUES = {
     retryDelayMax: 3600,
     expireInSeconds: 600,
   },
-  /** A4: revisa las reglas de alerta cuando llega un control o una emergencia (0034). */
+  /**
+   * A4: revisa las reglas de alerta cuando llega un control o una emergencia,
+   * y cierra las de un control anulado (0034).
+   */
   evaluateCareAlerts: {
     name: "alerts.evaluate",
     retryLimit: 5,
@@ -126,5 +129,6 @@ export const EVENT_SUBSCRIPTIONS: Readonly<Record<string, readonly QueueName[]>>
     QUEUES.emailAdmissionRequestReceipt.name,
   ],
   "vitals.recorded": [QUEUES.evaluateCareAlerts.name],
+  "vitals.voided": [QUEUES.evaluateCareAlerts.name],
   "emergency.recorded": [QUEUES.evaluateCareAlerts.name],
 };

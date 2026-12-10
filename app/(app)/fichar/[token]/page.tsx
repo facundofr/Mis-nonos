@@ -8,7 +8,11 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { recentRecords } from "@/features/attendance/queries";
 import { getAttendanceQrKey } from "@/features/attendance/qr-key";
-import { attendanceCodeStatus, ROTATING_CODE_PATTERN } from "@/features/attendance/rotating-code";
+import {
+  attendanceCodeStatus,
+  ROTATING_CODE_PATTERN,
+  signScanTicket,
+} from "@/features/attendance/rotating-code";
 import { isInside } from "@/features/attendance/rules";
 import { EXPIRED_CODE_MESSAGE, INVALID_TOKEN_MESSAGE } from "@/features/attendance/service";
 import { inTenant } from "@/lib/actions";
@@ -38,10 +42,14 @@ export default async function AttendancePage({
   const firstName = context.user.name.split(" ")[0] || context.user.name;
   const now = new Date();
   const rotating = site.attendanceQrMode === "rotating";
-  const status = attendanceCodeStatus(site, token, {
-    key: ROTATING_CODE_PATTERN.test(token) ? getAttendanceQrKey() : null,
-    now,
-  });
+  const qrKey = ROTATING_CODE_PATTERN.test(token) ? getAttendanceQrKey() : null;
+  const status = attendanceCodeStatus(site, token, { key: qrKey, now });
+  // Con el código de la pantalla vigente, la página firma que lo estaba al
+  // abrir: el botón lo juzga en ese momento y no al tocar (0030).
+  const ticket =
+    qrKey && status === "valid"
+      ? signScanTicket(qrKey, { userId: context.user.id, code: token, openedAt: now.getTime() })
+      : null;
   const done = listo === "entrada" || listo === "salida" ? listo : null;
 
   // Recién registrado, el código pudo vencer al volver: se muestra el resultado igual.
@@ -119,7 +127,12 @@ export default async function AttendancePage({
               ? `Entraste a las ${formatTime(last.occurredAt, site.timezone)}. Ahora son las ${formatTime(now, site.timezone)}.`
               : `Son las ${formatTime(now, site.timezone)}. Se registra la hora de este momento.`}
           </p>
-          <AttendanceButton token={token} kind={inside ? "out" : "in"} openedAt={now.getTime()} />
+          <AttendanceButton
+            token={token}
+            kind={inside ? "out" : "in"}
+            openedAt={now.getTime()}
+            ticket={ticket}
+          />
           <form action={signOutAction} className="text-center text-sm text-muted-foreground">
             ¿No sos {firstName}?{" "}
             <button

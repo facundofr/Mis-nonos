@@ -66,6 +66,9 @@ async function tryCreateAlert(tx: Transaction, alert: AlertCandidate): Promise<s
         eq(schema.careAlerts.residentId, alert.residentId),
         eq(schema.careAlerts.rule, alert.rule),
         between(schema.careAlerts.windowKey, range.from, range.to),
+        // Una alerta de un control anulado (un error de carga) no silencia
+        // las que vienen después.
+        sql`not exists (select 1 from vital_signs v where v.id = care_alerts.source_id and care_alerts.source_type = 'vital_sign' and v.voided_at is not null)`,
       ),
     )
     .limit(1);
@@ -245,6 +248,55 @@ export async function evaluateEmergency(
   return id ? [id] : [];
 }
 
+/** Nota con la que se cierra la alerta de un control anulado. */
+export const VOIDED_SOURCE_NOTE = "Se anuló el control que la generó.";
+
+/**
+ * Cierra las alertas abiertas que generó un control anulado: quedan
+ * revisadas por quien lo anuló, con una nota, y en el registro de cambios.
+ * Devuelve las alertas cerradas.
+ */
+async function closeAlertsOfVoidedVital(
+  tx: Transaction,
+  input: { organizationId: string; vitalSignId: string },
+): Promise<string[]> {
+  const [vital] = await tx
+    .select({ voidedAt: schema.vitalSigns.voidedAt, voidedBy: schema.vitalSigns.voidedBy })
+    .from(schema.vitalSigns)
+    .where(eq(schema.vitalSigns.id, input.vitalSignId));
+  if (!vital?.voidedAt || !vital.voidedBy) return [];
+  const closed = await tx
+    .update(schema.careAlerts)
+    .set({ resolvedAt: new Date(), resolvedBy: vital.voidedBy, resolutionNote: VOIDED_SOURCE_NOTE })
+    .where(
+      and(
+        eq(schema.careAlerts.sourceType, "vital_sign"),
+        eq(schema.careAlerts.sourceId, input.vitalSignId),
+        isNull(schema.careAlerts.resolvedAt),
+      ),
+    )
+    .returning({
+      id: schema.careAlerts.id,
+      siteId: schema.careAlerts.siteId,
+      residentId: schema.careAlerts.residentId,
+      rule: schema.careAlerts.rule,
+    });
+  for (const alert of closed) {
+    await recordAudit(
+      tx,
+      { organizationId: input.organizationId, userId: null },
+      {
+        action: "care_alert.resolved",
+        entityType: "care_alert",
+        entityId: alert.id,
+        siteId: alert.siteId,
+        metadata: { residentId: alert.residentId, rule: alert.rule, reason: "vital_voided" },
+      },
+    );
+  }
+  return closed.map((alert) => alert.id);
+}
+
 /** El trabajo de la cola alerts.evaluate: qué regla mirar según el evento. */
 export function evaluateCareAlertEvent(
   tx: Transaction,
@@ -253,6 +305,12 @@ export function evaluateCareAlertEvent(
   if (!event.entityId) return Promise.resolve([]);
   if (event.type === "vitals.recorded") {
     return evaluateVitalSign(tx, {
+      organizationId: event.organizationId,
+      vitalSignId: event.entityId,
+    });
+  }
+  if (event.type === "vitals.voided") {
+    return closeAlertsOfVoidedVital(tx, {
       organizationId: event.organizationId,
       vitalSignId: event.entityId,
     });

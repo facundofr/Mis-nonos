@@ -14,12 +14,13 @@ import { getSiteContext } from "@/lib/site/server";
 /**
  * Registrar la entrada o la salida desde el QR (docs/decisions/0020). El
  * código puede ser el del QR impreso o el de la pantalla que cambia (0030):
- * ese tiene que tener menos de 60 s al tocar el botón (lo verifica el
- * servicio).
+ * ese tiene que haber estado vigente al abrir la página, según el
+ * comprobante que firmó la página (lo verifica el servicio).
  */
 export async function recordAttendanceAction(
   token: string,
   openedAt: number,
+  ticket: string | null,
   _previous: FormState,
 ): Promise<FormState> {
   if (!isAttendanceCodeFormat(token)) return { error: INVALID_TOKEN_MESSAGE };
@@ -35,6 +36,7 @@ export async function recordAttendanceAction(
         siteId: site.id,
         token,
         qrKey: ROTATING_CODE_PATTERN.test(token) ? getAttendanceQrKey() : null,
+        scan: ticket ? { openedAt, ticket } : null,
       }),
     );
     kind = record.kind;

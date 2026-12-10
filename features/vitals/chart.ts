@@ -15,6 +15,12 @@ export interface ChartPoint {
 export interface ChartSeries {
   key: string;
   points: ChartPoint[];
+  /**
+   * El rango con el que se marcan sus puntos fuera de rango. Si no viene, el
+   * del gráfico (con dos series, la presión máxima y la mínima tienen cada
+   * una el suyo y el gráfico no dibuja franja).
+   */
+  range?: ReferenceRange | null;
 }
 
 export interface ChartBox {
@@ -138,12 +144,13 @@ export function buildChart(
       : null,
     series: series.map((item) => {
       const sorted = item.points.toSorted((a, b) => a.at.getTime() - b.at.getTime());
+      const dotRange = item.range !== undefined ? item.range : range;
       const dots = sorted.map((point) => ({
         x: xOf(point.at),
         y: yOf(point.value),
         value: point.value,
         at: point.at,
-        outOfRange: range !== null && (point.value < range.min || point.value > range.max),
+        outOfRange: dotRange !== null && (point.value < dotRange.min || point.value > dotRange.max),
       }));
       return {
         key: item.key,

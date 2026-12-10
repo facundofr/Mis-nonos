@@ -4,7 +4,11 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import * as schema from "@/db/schema";
 import { countOpenAlerts, listOpenAlerts, listResidentAlerts } from "@/features/alerts/queries";
 import { resolveAlertSchema } from "@/features/alerts/schemas";
-import { evaluateCareAlertEvent, resolveAlert } from "@/features/alerts/service";
+import {
+  evaluateCareAlertEvent,
+  resolveAlert,
+  VOIDED_SOURCE_NOTE,
+} from "@/features/alerts/service";
 import { emergencySchema } from "@/features/care/schemas";
 import { recordEmergency } from "@/features/care/service";
 import { vitalSignSchema } from "@/features/vitals/schemas";
@@ -211,6 +215,69 @@ describe("Baja de peso", () => {
         detail: expect.objectContaining({ fromKg: 60, toKg: 56.9, percent: 5.2 }),
       }),
     ]);
+  });
+});
+
+describe("Control anulado (revisión de R3)", () => {
+  it("cierra la alerta que generó y no silencia una baja de peso real después", async () => {
+    const fede = await resident(owner, orgA, { firstName: "Fede" });
+    const first = await control(orgA, fede, { weightKg: "70" }, "2026-11-10");
+    expect(await evaluate(orgA.organizationId, "vitals.recorded", first)).toHaveLength(0);
+    // Error de carga: 50 en vez de 70.
+    const typo = await control(orgA, fede, { weightKg: "50" }, "2026-11-15");
+    const [alertId] = await evaluate(orgA.organizationId, "vitals.recorded", typo);
+    expect(alertId).toBeDefined();
+
+    // Lo anula quien lo cargó (un Profesional, que no revisa alertas): queda
+    // el evento para el worker.
+    await withTenant(app, orgA.kinesiologist, (tx) =>
+      voidVitalSign(tx, orgA.kinesiologist, typo, { voidReason: "Error de carga" }),
+    );
+    const events = await owner
+      .select({ type: schema.domainEvents.type })
+      .from(schema.domainEvents)
+      .where(eq(schema.domainEvents.entityId, typo));
+    expect(events.map((event) => event.type)).toContain("vitals.voided");
+
+    // El worker cierra la alerta: revisada por quien anuló, con la nota, y auditada.
+    expect(await evaluate(orgA.organizationId, "vitals.voided", typo)).toEqual([alertId]);
+    expect(await evaluate(orgA.organizationId, "vitals.voided", typo)).toEqual([]);
+    const [closed] = await owner
+      .select()
+      .from(schema.careAlerts)
+      .where(eq(schema.careAlerts.id, alertId!));
+    expect(closed).toMatchObject({
+      resolvedBy: orgA.kinesiologist.userId,
+      resolutionNote: VOIDED_SOURCE_NOTE,
+    });
+    expect(closed!.resolvedAt).not.toBeNull();
+    const audits = await owner
+      .select({ action: schema.auditEvents.action })
+      .from(schema.auditEvents)
+      .where(
+        and(
+          eq(schema.auditEvents.entityId, alertId!),
+          eq(schema.auditEvents.action, "care_alert.resolved"),
+        ),
+      );
+    expect(audits).toHaveLength(1);
+
+    // Dos semanas después baja de verdad (70 → 65, 7,1 %): hay alerta nueva.
+    const real = await control(orgA, fede, { weightKg: "65" }, "2026-11-29");
+    expect(await evaluate(orgA.organizationId, "vitals.recorded", real)).toHaveLength(1);
+    const open = (await alertsOf(fede)).filter((alert) => alert.resolvedAt === null);
+    expect(open).toEqual([
+      expect.objectContaining({ rule: "weight_loss", windowKey: "2026-11-29" }),
+    ]);
+    // Se cierra para no cambiar las cuentas de las pruebas que siguen.
+    await withTenant(app, orgA.admin, (tx) =>
+      resolveAlert(
+        tx,
+        orgA.admin,
+        open[0]!.id,
+        resolveAlertSchema.parse({ resolutionNote: "Revisada (prueba)" }),
+      ),
+    );
   });
 });
 

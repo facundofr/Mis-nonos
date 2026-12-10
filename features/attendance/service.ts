@@ -14,8 +14,9 @@ import {
   ATTENDANCE_QR_MODES,
   type AttendanceQrMode,
   type CodeStatus,
+  verifyScanTicket,
 } from "./rotating-code";
-import { isDuplicate, nextKind, type AttendanceKind } from "./rules";
+import { isDuplicate, isFreshScan, nextKind, type AttendanceKind } from "./rules";
 
 /*
  * Asistencia del personal (docs/decisions/0020). La hora es la del servidor
@@ -77,15 +78,38 @@ export async function isValidAttendanceToken(
 /**
  * Registra la entrada o la salida, según el último registro. Un doble toque
  * (lo mismo hace menos de 2 minutos) no se repite. Con el QR que cambia, el
- * código tiene que tener menos de 60 s en este momento.
+ * código tiene que haber estado vigente (menos de 60 s) cuando se abrió
+ * /fichar, según el comprobante firmado de la página, o, sin comprobante,
+ * en este momento.
  */
 export async function recordAttendance(
   tx: Transaction,
   actor: TenantContext,
-  input: { siteId: string; token: string; qrKey?: Buffer | null },
+  input: {
+    siteId: string;
+    token: string;
+    qrKey?: Buffer | null;
+    scan?: { openedAt: number; ticket: string } | null;
+  },
   now = new Date(),
 ): Promise<{ kind: AttendanceKind; occurredAt: Date }> {
-  const site = await checkSiteCode(tx, input.siteId, input.token, { qrKey: input.qrKey, now });
+  const scanned =
+    input.qrKey &&
+    input.scan &&
+    isFreshScan(input.scan.openedAt, now) &&
+    input.scan.openedAt <= now.getTime() &&
+    verifyScanTicket(input.qrKey, {
+      userId: actor.userId,
+      code: input.token,
+      openedAt: input.scan.openedAt,
+      ticket: input.scan.ticket,
+    })
+      ? new Date(input.scan.openedAt)
+      : now;
+  const site = await checkSiteCode(tx, input.siteId, input.token, {
+    qrKey: input.qrKey,
+    now: scanned,
+  });
   if (site.status === "expired") throw new DomainError(EXPIRED_CODE_MESSAGE);
   if (site.status !== "valid") throw new DomainError(INVALID_TOKEN_MESSAGE);
 

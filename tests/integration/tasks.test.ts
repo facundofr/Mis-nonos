@@ -339,6 +339,36 @@ describe("Marcar hecha y cancelar", () => {
   });
 });
 
+describe("La lista de la ficha (revisión de R3)", () => {
+  it("no muestra las de una vez hechas hace más de 7 días, sí las que se repiten", async () => {
+    const lia = await resident(owner, orgA, { firstName: "Lía" });
+    const daily = await create(orgA.admin, lia, { title: "Hidratar" });
+    const once = await create(orgA.admin, lia, {
+      title: "Llevar al odontólogo",
+      recurrence: "once",
+    });
+    const recent = await create(orgA.admin, lia, {
+      title: "Llamar a la familia",
+      recurrence: "once",
+    });
+    for (const id of [once, recent]) {
+      await withTenant(app, orgA.carer, (tx) => completeTask(tx, orgA.carer, id, NOW));
+    }
+    // La del odontólogo se hizo hace 8 días.
+    await owner
+      .update(schema.taskCompletions)
+      .set({ completedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) })
+      .where(eq(schema.taskCompletions.taskId, once));
+
+    const ids = (await withTenant(app, orgA.admin, (tx) => listResidentTasks(tx, lia))).map(
+      (task) => task.id,
+    );
+    expect(ids).toContain(daily);
+    expect(ids).toContain(recent);
+    expect(ids).not.toContain(once);
+  });
+});
+
 describe("Permisos y residencias", () => {
   it("Asistente no crea tareas; nadie borra ni edita lo hecho", async () => {
     expect(await pgErrorCode(create(orgA.carer, ana))).toBe("42501");

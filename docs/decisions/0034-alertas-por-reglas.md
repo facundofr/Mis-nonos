@@ -82,9 +82,18 @@
   que los rangos los defina la médica para cada residente: hasta que eso
   exista, las reglas y rangos generales **los tiene que aprobar la médica
   antes del uso real** (ver 0033).
-- **Anular un control no retira la alerta** que disparó: queda abierta
-  para que alguien la revise y la cierre con una nota («se cargó por
-  error»). Retirarla sola escondería que hubo un aviso.
+- **Anular un control cierra la alerta que disparó** (revisión de R3,
+  10/12/2026), sin borrarla.
+  - **Cómo:** el evento `vitals.voided` llega al worker, que marca la
+    alerta como revisada por quien anuló el control, con la nota «Se anuló
+    el control que la generó.», y lo deja en el registro de cambios. Así se
+    sigue viendo que hubo un aviso.
+  - **Silencio:** una alerta de un control anulado tampoco silencia las que
+    vienen después. Si no, un error de carga (50 kg en vez de 70)
+    escondería una baja de peso real durante 30 días.
+  - **Límite:** si el control anulado y uno real fuera de rango son del
+    mismo día, la alerta del real no se crea, porque la clave única es por
+    día. La del error queda cerrada.
 - Un control cargado con fecha atrasada se compara con lo que había antes
   de esa fecha; si después se carga uno más viejo, no se recalcula.
 - Los umbrales (5 %, 3 emergencias, 30 días) y los rangos son generales;

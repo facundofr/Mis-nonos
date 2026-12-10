@@ -85,6 +85,40 @@ export function checkRotatingCode(
   return age < ROTATING_CODE_MAX_AGE_MS ? "valid" : "expired";
 }
 
+/*
+ * Comprobante de escaneo: /fichar lo firma cuando abre con un código de la
+ * pantalla vigente, atado a la persona, al código y al momento en que abrió.
+ * Con él, el botón juzga el código en ese momento y no al tocar: quien
+ * escaneó un código de 25 s y tarda en tocar no recibe "venció". Para
+ * tenerlo hay que abrir /fichar con el código vigente, así que una foto de
+ * más de 60 s sigue sin servir. El botón vale 5 minutos (isFreshScan).
+ */
+function scanTicketSignature(
+  key: Buffer,
+  input: { userId: string; code: string; openedAt: number },
+): string {
+  return createHmac("sha256", key)
+    .update(`attendance-scan:${input.userId}:${input.code}:${input.openedAt}`)
+    .digest("base64url");
+}
+
+export function signScanTicket(
+  key: Buffer,
+  input: { userId: string; code: string; openedAt: number },
+): string {
+  return scanTicketSignature(key, input);
+}
+
+export function verifyScanTicket(
+  key: Buffer,
+  input: { userId: string; code: string; openedAt: number; ticket: string },
+): boolean {
+  if (!Number.isSafeInteger(input.openedAt)) return false;
+  const expected = Buffer.from(scanTicketSignature(key, input));
+  const received = Buffer.from(input.ticket);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
 export interface AttendanceSiteCodes {
   id: string;
   organizationId: string;
