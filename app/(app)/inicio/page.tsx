@@ -17,6 +17,7 @@ import { startOfLocalWeek } from "@/lib/time/zoned";
 
 import { AdminSection, hasAdminSection } from "./_components/admin-section";
 import { Agenda } from "./_components/agenda-card";
+import { Birthdays } from "./_components/birthdays-card";
 import { EmergencyCard } from "./_components/emergency-card";
 import type { HomeContext } from "./_components/home-context";
 import { HomeHeader } from "./_components/home-header";
@@ -155,6 +156,10 @@ export default async function HomePage() {
             }
           >
             <KpiRow home={home} />
+          </Suspense>
+          {/* Cumpleaños (D15): si no hay, no ocupa lugar (ni mientras carga). */}
+          <Suspense fallback={null}>
+            <Birthdays home={home} />
           </Suspense>
           {!specialty && permissions.has("care.manage") ? (
             <Suspense fallback={<CardSkeleton rows={2} />}>

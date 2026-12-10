@@ -1,7 +1,19 @@
 import { sql } from "drizzle-orm";
-import { foreignKey, index, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  jsonb,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 
-import { appRole, createdAt, primaryId } from "./_shared";
+import { appRole, createdAt, primaryId, updatedAt } from "./_shared";
 import { users } from "./auth";
 import { residents } from "./residents";
 import { organizations, sites } from "./tenancy";
@@ -97,6 +109,67 @@ export const notifications = pgTable(
       to: appRole,
       using: sql`organization_id = (select app.current_org_id()) and recipient_user_id = (select app.current_user_id())`,
       withCheck: sql`organization_id = (select app.current_org_id()) and recipient_user_id = (select app.current_user_id())`,
+    }),
+  ],
+);
+
+/**
+ * Recordatorios semanales de las evoluciones (D13 del roadmap): el del
+ * jueves a cada Profesional al que le faltan evoluciones de la semana y el
+ * resumen del lunes a Master y Administración. Una fila por persona, tipo y
+ * semana: si el trabajo se reintenta o corre dos veces, no se repite el aviso
+ * ni el email. `payload` lleva solo cantidades y nombres de especialidades,
+ * nunca datos de pacientes. Solo los usa el worker (withSystemTenant).
+ */
+export const weeklyReminders = pgTable(
+  "weekly_reminders",
+  {
+    id: primaryId(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "restrict" }),
+    recipientUserId: uuid("recipient_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    // "round_pending" (jueves) o "week_summary" (lunes).
+    kind: text("kind").notNull(),
+    // Lunes de la semana de la que habla, en la hora de la sede.
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    // "pending" hasta mandar el email; "sent", o "skipped" si la persona no
+    // tiene email (cuentas con usuario, DC-11).
+    emailStatus: text("email_status").notNull().default("pending"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("weekly_reminders_recipient_week_unique").on(
+      t.organizationId,
+      t.recipientUserId,
+      t.kind,
+      t.weekStart,
+    ),
+    check("weekly_reminders_kind_check", sql`${t.kind} in ('round_pending', 'week_summary')`),
+    check(
+      "weekly_reminders_email_status_check",
+      sql`${t.emailStatus} in ('pending', 'sent', 'skipped')`,
+    ),
+    // Solo el sistema (el worker, sin persona) y solo en su residencia.
+    pgPolicy("weekly_reminders_select", {
+      for: "select",
+      to: appRole,
+      using: sql`organization_id = (select app.current_org_id()) and (select app.current_user_id()) is null`,
+    }),
+    pgPolicy("weekly_reminders_insert", {
+      for: "insert",
+      to: appRole,
+      withCheck: sql`organization_id = (select app.current_org_id()) and (select app.current_user_id()) is null`,
+    }),
+    pgPolicy("weekly_reminders_update", {
+      for: "update",
+      to: appRole,
+      using: sql`organization_id = (select app.current_org_id()) and (select app.current_user_id()) is null`,
+      withCheck: sql`organization_id = (select app.current_org_id()) and (select app.current_user_id()) is null`,
     }),
   ],
 );

@@ -13,6 +13,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "attendance.in": "Registró su entrada",
   "attendance.out": "Registró su salida",
   "attendance.token_rotated": "Cambió el código QR de asistencia",
+  "attendance.qr_mode_changed": "Cambió cómo se ficha (QR impreso o en pantalla)",
+  "attendance.hours_exported": "Descargó las horas del mes (CSV)",
   "invitation.created": "Invitó a una persona",
   "invitation.accepted": "Aceptó la invitación",
   "invitation.revoked": "Anuló una invitación",
@@ -65,8 +67,21 @@ export const ACTION_LABELS: Record<string, string> = {
   "care.specialty_updated": "Editó una especialidad",
   "care.professional_created": "Agregó un profesional",
   "care.professional_updated": "Editó un profesional",
+  "care.snippet_created": "Agregó una frase frecuente",
+  "care.snippet_updated": "Editó una frase frecuente",
+  "care.snippet_reordered": "Cambió el orden de las frases frecuentes",
   "care.encounter_recorded": "Registró una atención",
   "care.encounter_voided": "Anuló una atención",
+  "care.evolutions_pdf_generated": "Descargó el PDF de evoluciones del mes",
+  "vitals.recorded": "Cargó un control de signos vitales",
+  "vitals.voided": "Anuló un control de signos vitales",
+  "care_alert.created": "Se generó una alerta del cuidado",
+  "care_alert.resolved": "Marcó una alerta del cuidado como revisada",
+  "care_team.assigned": "Sumó a un profesional al equipo tratante",
+  "care_team.removed": "Quitó a un profesional del equipo tratante",
+  "task.created": "Creó una tarea",
+  "task.completed": "Marcó una tarea como hecha",
+  "task.cancelled": "Canceló una tarea",
   "emergency.recorded": "Registró una emergencia",
   "emergency.closed": "Cerró una emergencia",
 };
@@ -133,6 +148,9 @@ const FIELD_LABELS: Record<string, string> = {
   phone: "Teléfono",
   username: "Usuario",
   usualShiftId: "Turno habitual",
+  specialtyId: "Especialidad",
+  text: "Frase",
+  attendanceQrMode: "QR de fichaje",
 };
 
 const VALUE_LABELS: Record<string, Record<string, string>> = {
@@ -141,6 +159,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   coverageType: COVERAGE_TYPES,
   dischargeReason: DISCHARGE_REASONS,
   kind: PROFESSIONAL_KINDS,
+  attendanceQrMode: { printed: "QR impreso", rotating: "QR en pantalla que cambia" },
   roleKey: {
     // Roles anteriores a docs/decisions/0021, para el historial viejo.
     direccion: "Dirección",

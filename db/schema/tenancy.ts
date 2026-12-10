@@ -92,6 +92,10 @@ export const sites = pgTable(
       .default(
         sql`replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')`,
       ),
+    // Cómo se ficha (docs/decisions/0030): "printed", el QR fijo impreso (el
+    // de siempre), o "rotating", un QR en una pantalla de la entrada que
+    // cambia cada 30 s y vale 60 s.
+    attendanceQrMode: text("attendance_qr_mode").notNull().default("printed"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -111,6 +115,7 @@ export const sites = pgTable(
     // impiden mezclar una sede con otra organización (sección 11.4).
     unique("sites_id_organization_unique").on(t.id, t.organizationId),
     check("sites_status_check", sql`${t.status} in ('active', 'inactive')`),
+    check("sites_attendance_qr_mode_check", sql`${t.attendanceQrMode} in ('printed', 'rotating')`),
     ...tenantPolicies("sites"),
   ],
 );

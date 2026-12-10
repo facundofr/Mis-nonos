@@ -13,6 +13,16 @@ import { LOG_GROUP_PATTERNS, type LogGroup } from "./log-groups";
  * cursor (fecha e id), del más nuevo al más viejo.
  */
 
+/** Lo que se registra sobre un paciente en otras tablas (llevan residentId en metadata). */
+const RESIDENT_RELATED_ENTITIES = [
+  "care_encounter",
+  "emergency",
+  "vital_sign",
+  "care_alert",
+  "care_team",
+  "task",
+];
+
 export interface ActivityItem {
   id: string;
   action: string;
@@ -45,10 +55,11 @@ export async function listEntityActivity(
             eq(schema.auditEvents.entityType, entity.type),
             eq(schema.auditEvents.entityId, entity.id),
           ),
-          // Y sus atenciones y emergencias (qué se hizo y quién, sin el texto: 0017).
+          // Y sus atenciones, emergencias y controles (qué se hizo y quién, sin
+          // el texto ni los valores: 0017 y 0033).
           entity.type === "resident"
             ? and(
-                inArray(schema.auditEvents.entityType, ["care_encounter", "emergency"]),
+                inArray(schema.auditEvents.entityType, RESIDENT_RELATED_ENTITIES),
                 sql`${schema.auditEvents.metadata} ->> 'residentId' = ${entity.id}`,
               )
             : undefined,

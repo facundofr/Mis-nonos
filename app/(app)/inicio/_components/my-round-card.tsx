@@ -13,7 +13,13 @@ export async function MyRound({ home }: { home: HomeContext }) {
   const { context, site, specialty, weekStart, weekLabel } = home;
   if (!specialty) return null;
   const { done, total } = await inTenant(context, (tx) =>
-    countRoundProgress(tx, { siteId: site.id, specialtyId: specialty.id, weekStart }),
+    // Con pacientes asignados en el equipo tratante, solo esos (B1, 0035).
+    countRoundProgress(tx, {
+      siteId: site.id,
+      specialtyId: specialty.id,
+      weekStart,
+      assignedTo: context.user.id,
+    }),
   );
   return (
     <MyRoundCard specialtyName={specialty.name} done={done} total={total} weekLabel={weekLabel} />

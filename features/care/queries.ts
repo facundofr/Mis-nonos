@@ -8,6 +8,7 @@ import {
   gte,
   inArray,
   isNull,
+  lt,
   lte,
   max,
   sql,
@@ -15,6 +16,8 @@ import {
 
 import * as schema from "@/db/schema";
 import type { Transaction } from "@/lib/db/client";
+
+import { inMyRound } from "../care-team/queries";
 
 /*
  * Lecturas del seguimiento del cuidado (dentro de withTenant). La base
@@ -103,6 +106,51 @@ export async function getSpecialty(tx: Transaction, specialtyId: string) {
     .from(schema.specialties)
     .where(eq(schema.specialties.id, specialtyId));
   return row ?? null;
+}
+
+// Frases frecuentes (D14 del roadmap) -------------------------------------
+
+export interface SnippetRow {
+  id: string;
+  specialtyId: string;
+  text: string;
+  active: boolean;
+}
+
+/** Las frases de una especialidad, en su orden (para Configuración: también las inactivas). */
+export async function listSnippets(
+  tx: Transaction,
+  options: { specialtyId: string; activeOnly?: boolean },
+): Promise<SnippetRow[]> {
+  return tx
+    .select({
+      id: schema.evolutionSnippets.id,
+      specialtyId: schema.evolutionSnippets.specialtyId,
+      text: schema.evolutionSnippets.text,
+      active: schema.evolutionSnippets.active,
+    })
+    .from(schema.evolutionSnippets)
+    .where(
+      and(
+        eq(schema.evolutionSnippets.specialtyId, options.specialtyId),
+        options.activeOnly ? eq(schema.evolutionSnippets.active, true) : undefined,
+      ),
+    )
+    .orderBy(asc(schema.evolutionSnippets.position), asc(schema.evolutionSnippets.createdAt));
+}
+
+/** Cuántas frases activas tiene cada especialidad (el resumen de Configuración). */
+export async function countActiveSnippets(
+  tx: Transaction,
+): Promise<{ snippets: number; specialties: number }> {
+  const [row] = await tx
+    .select({
+      snippets: count(),
+      specialties: sql<number>`count(distinct ${schema.evolutionSnippets.specialtyId})::int`,
+    })
+    .from(schema.evolutionSnippets)
+    .where(eq(schema.evolutionSnippets.active, true));
+  return { snippets: row?.snippets ?? 0, specialties: row?.specialties ?? 0 };
 }
 
 export interface ProfessionalRow {
@@ -273,6 +321,26 @@ export async function getEncounter(
   return row ?? null;
 }
 
+/**
+ * Las atenciones y evoluciones vigentes (sin anular) de un paciente entre dos
+ * instantes, de la más vieja a la más nueva: el PDF del mes (D12).
+ */
+export async function listResidentEncountersBetween(
+  tx: Transaction,
+  options: { residentId: string; from: Date; to: Date },
+): Promise<EncounterRow[]> {
+  return selectEncounters(tx)
+    .where(
+      and(
+        eq(schema.careEncounters.residentId, options.residentId),
+        isNull(schema.careEncounters.voidedAt),
+        gte(schema.careEncounters.occurredAt, options.from),
+        lt(schema.careEncounters.occurredAt, options.to),
+      ),
+    )
+    .orderBy(asc(schema.careEncounters.occurredAt), asc(schema.careEncounters.id));
+}
+
 /** La última atención vigente (sin anular) de una especialidad para un paciente. */
 export async function lastEncounterOf(
   tx: Transaction,
@@ -340,6 +408,18 @@ export async function mySpecialty(tx: Transaction, userId: string): Promise<MySp
   return row ?? null;
 }
 
+export interface RoundOptions {
+  siteId: string;
+  specialtyId: string;
+  weekStart: Date;
+  /**
+   * La ronda propia de un Profesional (B1, docs/decisions/0035): si tiene
+   * pacientes asignados en el equipo tratante, solo esos; si no, todos.
+   * Sin esto (Administración mirando una especialidad), todos.
+   */
+  assignedTo?: string;
+}
+
 export interface RoundRow {
   residentId: string;
   firstName: string;
@@ -360,10 +440,7 @@ export interface RoundRow {
  * quién la registró. Por número de habitación y apellido, como se recorre
  * la casa.
  */
-export async function weeklyRound(
-  tx: Transaction,
-  options: { siteId: string; specialtyId: string; weekStart: Date },
-): Promise<RoundRow[]> {
+export async function weeklyRound(tx: Transaction, options: RoundOptions): Promise<RoundRow[]> {
   const latest = tx
     .selectDistinctOn([schema.careEncounters.residentId], {
       residentId: schema.careEncounters.residentId,
@@ -402,6 +479,7 @@ export async function weeklyRound(
       and(
         eq(schema.residents.siteId, options.siteId),
         inArray(schema.residents.status, ["active", "hospitalized"]),
+        options.assignedTo ? inMyRound(options.assignedTo) : undefined,
       ),
     )
     .orderBy(
@@ -434,7 +512,7 @@ export function roundProgress(rows: readonly RoundRow[]): { done: number; total:
  */
 export async function countRoundProgress(
   tx: Transaction,
-  options: { siteId: string; specialtyId: string; weekStart: Date },
+  options: RoundOptions,
 ): Promise<{ done: number; total: number }> {
   const [row] = await tx
     .select({
@@ -449,7 +527,13 @@ export async function countRoundProgress(
       ))::int`,
     })
     .from(schema.residents)
-    .where(and(eq(schema.residents.siteId, options.siteId), eq(schema.residents.status, "active")));
+    .where(
+      and(
+        eq(schema.residents.siteId, options.siteId),
+        eq(schema.residents.status, "active"),
+        options.assignedTo ? inMyRound(options.assignedTo) : undefined,
+      ),
+    );
   return { done: row?.done ?? 0, total: row?.total ?? 0 };
 }
 
@@ -466,12 +550,17 @@ export interface SpecialtyWeekRow {
 /**
  * Evoluciones de la semana por especialidad, para Administración: las
  * especialidades con profesionales con cuenta o con atenciones esta semana.
+ * Con `weekEnd`, una semana cerrada (el resumen del lunes, D13): cuenta solo
+ * las atenciones de antes de ese instante.
  */
 export async function weekSummaryBySpecialty(
   tx: Transaction,
-  options: { siteId: string; weekStart: Date },
+  options: { siteId: string; weekStart: Date; weekEnd?: Date },
 ): Promise<{ residents: number; rows: SpecialtyWeekRow[] }> {
   const weekStart = options.weekStart.toISOString();
+  const beforeEnd = options.weekEnd
+    ? sql`and e.occurred_at < ${options.weekEnd.toISOString()}::timestamptz`
+    : sql``;
   const [inHouse] = await tx
     .select({ total: count() })
     .from(schema.residents)
@@ -493,6 +582,7 @@ export async function weekSummaryBySpecialty(
           and e.site_id = ${options.siteId}
           and e.voided_at is null
           and e.occurred_at >= ${weekStart}::timestamptz
+          ${beforeEnd}
           and r.status = 'active'
       )`,
       lastAt: sql<string | null>`(

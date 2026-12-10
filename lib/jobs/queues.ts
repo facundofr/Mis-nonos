@@ -68,6 +68,33 @@ export const QUEUES = {
     retryDelayMax: 3600,
     expireInSeconds: 300,
   },
+  /** D13: jueves 10:00, aviso y email a cada Profesional al que le faltan evoluciones. */
+  careRoundReminder: {
+    name: "notify.care-round-reminder",
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: 3600,
+    expireInSeconds: 600,
+  },
+  /** D13: lunes 9:00, resumen de la semana anterior a Master y Administración. */
+  careWeekSummary: {
+    name: "notify.care-week-summary",
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: 3600,
+    expireInSeconds: 600,
+  },
+  /**
+   * A4: revisa las reglas de alerta cuando llega un control o una emergencia,
+   * y cierra las de un control anulado (0034).
+   */
+  evaluateCareAlerts: {
+    name: "alerts.evaluate",
+    retryLimit: 5,
+    retryDelay: 10,
+    retryDelayMax: 600,
+    expireInSeconds: 60,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 /**
@@ -101,4 +128,7 @@ export const EVENT_SUBSCRIPTIONS: Readonly<Record<string, readonly QueueName[]>>
     QUEUES.notifyAdmissionRequest.name,
     QUEUES.emailAdmissionRequestReceipt.name,
   ],
+  "vitals.recorded": [QUEUES.evaluateCareAlerts.name],
+  "vitals.voided": [QUEUES.evaluateCareAlerts.name],
+  "emergency.recorded": [QUEUES.evaluateCareAlerts.name],
 };

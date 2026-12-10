@@ -1,7 +1,7 @@
 /*
  * Worker de trabajos en segundo plano (pg-boss, E15). Proceso aparte de la
  * app: pasa los eventos de dominio a la cola, corre los trabajos y los
- * programados (limpiezas diarias).
+ * programados (limpiezas diarias y recordatorios semanales de evoluciones).
  *
  * Desarrollo: corepack pnpm worker (lee .env.local).
  * Producción: node dist/worker/index.cjs (corepack pnpm worker:build).
@@ -13,6 +13,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { PgBoss } from "pg-boss";
 
+import { evaluateCareAlertEvent } from "@/features/alerts/service";
 import { createDb, createPool } from "@/lib/db/client";
 import { parseServerEnv } from "@/lib/env/schema";
 import {
@@ -31,7 +32,9 @@ import {
 } from "@/lib/jobs/queues";
 import { createLogger, serializeError, type Logger } from "@/lib/logger";
 
+import { workerEmailSender } from "./email";
 import { cleanupExpiredAuth } from "./jobs/auth-cleanup";
+import { sendRoundReminders, sendWeekSummaries } from "./jobs/care-reminders";
 import { purgeStaleAdmissionRequests } from "./jobs/purge-admission-requests";
 import { purgeProcessedDomainEvents } from "./jobs/purge-domain-events";
 import { relayDomainEvents } from "./relay";
@@ -167,6 +170,18 @@ async function registerQueues(
   );
 
   await boss.work<DomainEventJobData>(
+    QUEUES.evaluateCareAlerts.name,
+    safe(logger, QUEUES.evaluateCareAlerts.name, async (jobs: { data: DomainEventJobData }[]) => {
+      for (const job of jobs) {
+        const changed = await withSystemTenant(appDb, job.data.organizationId, (tx) =>
+          evaluateCareAlertEvent(tx, job.data),
+        );
+        logger.debug({ type: job.data.type, alerts: changed.length }, "Reglas de alerta revisadas");
+      }
+    }),
+  );
+
+  await boss.work<DomainEventJobData>(
     QUEUES.notifyAdmissionRequest.name,
     safe(
       logger,
@@ -217,12 +232,37 @@ async function registerQueues(
     }),
   );
 
+  // Recordatorios de la ronda de evoluciones (D13): idempotentes por semana.
+  const reminderDeps = () => ({
+    workerDb,
+    appDb,
+    sender: workerEmailSender(env),
+    appUrl: env.APP_URL,
+  });
+  await boss.work(
+    QUEUES.careRoundReminder.name,
+    safe(logger, QUEUES.careRoundReminder.name, async () => {
+      const result = await sendRoundReminders(reminderDeps());
+      logger.info(result, "Recordatorios de la ronda de evoluciones");
+    }),
+  );
+  await boss.work(
+    QUEUES.careWeekSummary.name,
+    safe(logger, QUEUES.careWeekSummary.name, async () => {
+      const result = await sendWeekSummaries(reminderDeps());
+      logger.info(result, "Resumen semanal de evoluciones");
+    }),
+  );
+
   // Todos los días a las 03:15, cuando casi no hay uso.
   await boss.schedule(QUEUES.authCleanup.name, "15 3 * * *", null, { tz: SYSTEM_TIMEZONE });
   await boss.schedule(QUEUES.purgeAdmissionRequests.name, "45 3 * * *", null, {
     tz: SYSTEM_TIMEZONE,
   });
   await boss.schedule(QUEUES.purgeDomainEvents.name, "30 4 * * *", null, { tz: SYSTEM_TIMEZONE });
+  // Jueves 10:00 (quedan tres días de la semana) y lunes 9:00, en hora de Argentina.
+  await boss.schedule(QUEUES.careRoundReminder.name, "0 10 * * 4", null, { tz: SYSTEM_TIMEZONE });
+  await boss.schedule(QUEUES.careWeekSummary.name, "0 9 * * 1", null, { tz: SYSTEM_TIMEZONE });
 }
 
 /**

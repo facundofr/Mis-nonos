@@ -1,22 +1,19 @@
 import "server-only";
 
 import {
-  monthKey,
-  monthRange,
-  pairSessions,
-  sessionDayKey,
-  type AttendanceSession,
+  monthRecordsWindow,
+  monthSessions,
   type Month,
+  type MonthSession,
 } from "@/features/attendance/history";
 import { recordsBetween } from "@/features/attendance/queries";
-import { OPEN_ENTRY_MAX_MS } from "@/features/attendance/rules";
 import { inTenant } from "@/lib/actions";
 import type { AppContext } from "@/lib/auth/session";
 
 export interface MonthSessions {
-  sessions: (AttendanceSession & { day: string; name: string })[];
+  sessions: MonthSession[];
   /** Estadías por día (AAAA-MM-DD). */
-  byDay: Map<string, (AttendanceSession & { day: string; name: string })[]>;
+  byDay: Map<string, MonthSession[]>;
 }
 
 /**
@@ -27,25 +24,12 @@ export async function loadMonthSessions(
   context: AppContext,
   options: { siteId: string; timeZone: string; month: Month; now: Date; userId?: string },
 ): Promise<MonthSessions> {
-  const { from, to } = monthRange(options.month, options.timeZone);
+  const window = monthRecordsWindow(options.month, options.timeZone, options.now);
   const records = await inTenant(context, (tx) =>
-    recordsBetween(tx, {
-      siteId: options.siteId,
-      from: new Date(from.getTime() - OPEN_ENTRY_MAX_MS),
-      to: new Date(Math.min(to.getTime() + OPEN_ENTRY_MAX_MS, options.now.getTime() + 60_000)),
-      userId: options.userId,
-    }),
+    recordsBetween(tx, { siteId: options.siteId, ...window, userId: options.userId }),
   );
-  const names = new Map(records.map((record) => [record.userId, record.name]));
-  const key = monthKey(options.month);
-  const sessions = pairSessions(records, options.now)
-    .map((session) => ({
-      ...session,
-      day: sessionDayKey(session, options.timeZone),
-      name: names.get(session.userId) ?? "",
-    }))
-    .filter((session) => session.day.startsWith(key));
-  const byDay = new Map<string, MonthSessions["sessions"]>();
+  const sessions = monthSessions(records, options);
+  const byDay = new Map<string, MonthSession[]>();
   for (const session of sessions) {
     byDay.set(session.day, [...(byDay.get(session.day) ?? []), session]);
   }

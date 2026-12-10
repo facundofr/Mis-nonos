@@ -102,13 +102,21 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
     expect(admin.has("attendance.read")).toBe(true);
     expect(admin.has("users.manage")).toBe(true);
     expect(admin.has("care.read")).toBe(false);
-    expect(admin.size).toBe(20);
+    // Los indicadores del mes (reports.read, B5) son del núcleo.
+    expect(admin.has("reports.read")).toBe(true);
+    expect(admin.size).toBe(21);
   });
 
   it("con el módulo del cuidado activo, sí", async () => {
     const admin = await permissionsOf(ids.orgB, "admin");
     expect(admin.has("care.read")).toBe(true);
-    expect(admin.size).toBe(24);
+    // Con el PDF mensual de evoluciones (care.export, D12).
+    expect(admin.has("care.export")).toBe(true);
+    // Y los controles (vitals.read y vitals.record, B2).
+    expect(admin.has("vitals.record")).toBe(true);
+    // Y las tareas (tasks.manage y tasks.complete, B4).
+    expect(admin.has("tasks.manage")).toBe(true);
+    expect(admin.size).toBe(30);
   });
 
   it("Profesional registra atenciones, pero no edita datos", async () => {
@@ -116,10 +124,14 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
     expect(profesional.has("residents.read")).toBe(true);
     expect(profesional.has("care.record")).toBe(true);
     expect(profesional.has("residents.update")).toBe(false);
-    expect(profesional.size).toBe(11);
+    expect(profesional.has("vitals.read")).toBe(true);
+    expect(profesional.has("vitals.record")).toBe(true);
+    expect(profesional.has("tasks.manage")).toBe(true);
+    expect(profesional.has("tasks.complete")).toBe(true);
+    expect(profesional.size).toBe(15);
   });
 
-  it("Asistente solo ve y ficha; el registro completo es del Master", async () => {
+  it("Asistente ve, ficha y marca sus tareas; el registro completo es del Master", async () => {
     const asistente = await permissionsOf(ids.orgB, "asistente");
     expect([...asistente].sort()).toEqual(
       [
@@ -128,8 +140,11 @@ describe("Permisos efectivos (rol + módulos activos)", () => {
         "emergency.view",
         "residents.read",
         "staff.read",
+        "tasks.complete",
       ].sort(),
     );
+    // Sin el módulo del cuidado (A), tampoco las tareas.
+    expect((await permissionsOf(ids.orgA, "asistente")).has("tasks.complete")).toBe(false);
     expect((await permissionsOf(ids.orgB, "master")).has("audit.master")).toBe(true);
     expect((await permissionsOf(ids.orgB, "admin")).has("audit.master")).toBe(false);
   });

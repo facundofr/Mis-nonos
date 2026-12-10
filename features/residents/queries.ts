@@ -1,8 +1,10 @@
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import type { ResidentStatus } from "@/db/schema";
 import type { Transaction } from "@/lib/db/client";
+
+import type { BirthdayCandidate } from "./birthdays";
 
 /*
  * Lecturas de pacientes (dentro de withTenant: solo la residencia activa).
@@ -209,4 +211,35 @@ export async function userNames(
     .from(schema.users)
     .where(inArray(schema.users.id, unique));
   return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+/**
+ * Cumpleaños de los próximos días (D15): los pacientes activos o internados
+ * fuera de la sede cuyo día de nacimiento ("MM-DD") está en la lista. El
+ * filtro lo hace la base: no trae a todos los pacientes.
+ */
+export async function listBirthdayCandidates(
+  tx: Transaction,
+  options: { siteId: string; monthDays: string[] },
+): Promise<BirthdayCandidate[]> {
+  if (options.monthDays.length === 0) return [];
+  const rows = await tx
+    .select({
+      id: schema.residents.id,
+      firstName: schema.residents.firstName,
+      lastName: schema.residents.lastName,
+      birthDate: schema.residents.birthDate,
+      roomLabel: schema.residents.roomLabel,
+    })
+    .from(schema.residents)
+    .where(
+      and(
+        eq(schema.residents.siteId, options.siteId),
+        inArray(schema.residents.status, ["active", "hospitalized"]),
+        isNotNull(schema.residents.birthDate),
+        inArray(sql<string>`to_char(${schema.residents.birthDate}, 'MM-DD')`, options.monthDays),
+      ),
+    )
+    .limit(200);
+  return rows.map((row) => ({ ...row, birthDate: row.birthDate! }));
 }

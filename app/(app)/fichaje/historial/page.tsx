@@ -1,10 +1,18 @@
+import { FileDown } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { z } from "zod";
 
+import { buttonClassName } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { formatDuration, monthKey, parseMonth, type Month } from "@/features/attendance/history";
+import {
+  formatDuration,
+  monthKey,
+  parseMonth,
+  summarizeByPerson,
+  type Month,
+} from "@/features/attendance/history";
 import { requirePermission } from "@/lib/auth/authorization";
 import { getSiteContext } from "@/lib/site/server";
 import { formatDateKey, formatLongDate } from "@/lib/time/format";
@@ -58,24 +66,9 @@ export default async function AttendanceHistoryPage({
     });
   }
 
-  // Resumen del mes por persona: días y horas.
-  const perPerson = new Map<
-    string,
-    { name: string; days: Set<string>; ms: number; gaps: number }
-  >();
-  for (const session of sessions) {
-    const row = perPerson.get(session.userId) ?? {
-      name: session.name,
-      days: new Set<string>(),
-      ms: 0,
-      gaps: 0,
-    };
-    row.days.add(session.day);
-    row.ms += session.durationMs ?? 0;
-    if (session.status.startsWith("missing")) row.gaps += 1;
-    perPerson.set(session.userId, row);
-  }
-  const people = [...perPerson.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, "es"));
+  // Resumen del mes por persona: días y horas (la misma cuenta que el CSV).
+  const people = summarizeByPerson(sessions);
+  const perPerson = new Map(people.map((row) => [row.userId, row]));
   const personHref = (userId: string) =>
     `/fichaje/personal/${userId}?mes=${monthKey(month)}` as Route;
   const daySessions = day ? (byDay.get(day) ?? []) : [];
@@ -86,6 +79,17 @@ export default async function AttendanceHistoryPage({
         title="Historial de fichaje"
         description="Quién entró y salió, con fecha y hora. Tocá un día para ver el detalle o un nombre para ver su historial."
         back={{ href: "/fichaje", label: "Fichaje" }}
+        actions={
+          // Ruta de la API (no una pantalla): un enlace común, que descarga el archivo.
+          <a
+            href={`/api/fichaje/horas-csv?mes=${monthKey(month)}`}
+            download
+            className={buttonClassName({ size: "md", variant: "outline" })}
+          >
+            <FileDown aria-hidden="true" className="size-4" />
+            Descargar CSV
+          </a>
+        }
       />
       <MonthPicker month={month} basePath={BASE} current={current} />
       <MonthCalendar
@@ -150,15 +154,15 @@ export default async function AttendanceHistoryPage({
             <p className="px-5 py-4 text-sm text-muted-foreground">Nadie fichó este mes.</p>
           ) : (
             <ul className="divide-y">
-              {people.map(([userId, row]) => (
-                <li key={userId}>
+              {people.map((row) => (
+                <li key={row.userId}>
                   <Link
-                    href={personHref(userId)}
+                    href={personHref(row.userId)}
                     className="flex items-center gap-3 px-5 py-3 hover:bg-muted/60"
                   >
                     <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>
                     <span className="text-sm text-muted-foreground tabular-nums">
-                      {row.days.size} {row.days.size === 1 ? "día" : "días"}
+                      {row.days} {row.days === 1 ? "día" : "días"}
                     </span>
                     <span className="w-24 text-right text-sm font-semibold tabular-nums">
                       {formatDuration(row.ms)}

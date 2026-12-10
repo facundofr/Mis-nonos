@@ -63,20 +63,28 @@ y con el piloto, no se supone.
   de ingreso (carga manual y landing pública), ficha y registro de
   emergencias, atenciones de profesionales, evoluciones semanales por
   especialidad (decisión 0026), especialidades y profesionales externos,
-  personal con fichaje por QR e historial por mes (0020 y 0025), avisos
-  dentro de la app y por email, registro de cambios y guía de uso.
+  personal con fichaje por QR (impreso o en una pantalla que cambia) e
+  historial y horas por mes en CSV (0020, 0025 y 0030), indicadores del
+  mes para la dirección (0031), cumpleaños de la semana en Inicio (0032),
+  signos vitales y controles con gráficos y rangos de referencia (0033),
+  alertas por reglas (baja de peso, emergencias repetidas y controles fuera
+  de rango) para Master y Administración (0034), equipo tratante por
+  paciente y ronda del Profesional con sus pacientes asignados (0035),
+  tareas con responsable, turno y repetición (0036),
+  avisos dentro de la app y por email, registro de cambios y guía de uso.
 - Se quitaron el abono, las novedades y la sección Enfermería (decisión
   0024). El traspaso de turno está oculto y no abre ni por URL (0023 y
   0028).
-- Los módulos futuros (tareas, medicación, historia clínica, portal de
+- Los módulos futuros (medicación, historia clínica, portal de
   familias…) no aparecen en la interfaz hasta que funcionen.
 - Cada pantalla tiene estados de carga, error, vacío y éxito.
 - Multi-residencia con datos aislados por residencia; la landing pública
   vive en `/residencia/<dirección>` (decisión 0016).
 - Stack fijado: Next.js 16, PostgreSQL, Tailwind, shadcn/ui (decisión 0001).
 - Sin modo offline hasta validar que haga falta.
-- Términos: "paciente", "evolución", "atención", "ficha de emergencia",
-  "legajo", "solicitud de ingreso", "responsable", "fichaje".
+- Términos: "paciente", "evolución", "atención", "control" (de signos
+  vitales), "ficha de emergencia", "legajo", "solicitud de ingreso",
+  "responsable", "fichaje".
 
 ## Brand Commitments
 

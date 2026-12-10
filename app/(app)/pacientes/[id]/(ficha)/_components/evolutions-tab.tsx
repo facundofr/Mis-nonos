@@ -3,6 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { EvolutionTimeline } from "@/components/care/evolution-timeline";
+import { MonthlyPdfForm } from "@/components/care/monthly-pdf-form";
 import { buttonClassName } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import type { EncounterRow } from "@/features/care/queries";
@@ -22,6 +23,7 @@ export function EvolutionsTab({
   limit,
   canEvolve,
   timeZone,
+  pdfMonthToday,
 }: {
   residentId: string;
   evolutions: EncounterRow[];
@@ -33,6 +35,11 @@ export function EvolutionsTab({
   /** Quien tiene especialidad, con el paciente en la residencia o internado fuera. */
   canEvolve: boolean;
   timeZone: string;
+  /**
+   * Fecha de hoy en la sede, solo con care.export: muestra la descarga del PDF
+   * del mes (D12). Sin el permiso llega null y no se muestra.
+   */
+  pdfMonthToday: string | null;
 }) {
   const id = residentId;
   return (
@@ -49,6 +56,7 @@ export function EvolutionsTab({
           ) : undefined
         }
       />
+      {pdfMonthToday !== null ? <MonthlyPdfForm residentId={id} today={pdfMonthToday} /> : null}
       {specialties.length > 1 ? (
         <nav
           aria-label="Filtrar por especialidad"
