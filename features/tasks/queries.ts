@@ -38,7 +38,11 @@ export interface TaskRow {
  * Las tareas vigentes (no canceladas) de un paciente, de la más nueva a la más
  * vieja, sin las de una vez que se hicieron hace más de 7 días.
  */
-export async function listResidentTasks(tx: Transaction, residentId: string): Promise<TaskRow[]> {
+export async function listResidentTasks(
+  tx: Transaction,
+  residentId: string,
+  now = new Date(),
+): Promise<TaskRow[]> {
   const last = tx
     .selectDistinctOn([schema.taskCompletions.taskId], {
       taskId: schema.taskCompletions.taskId,
@@ -83,7 +87,7 @@ export async function listResidentTasks(tx: Transaction, residentId: string): Pr
         isNull(schema.tasks.cancelledAt),
         // Las de una vez, hechas hace más de 7 días, ya no ocupan lugar: si
         // no, con el tiempo dejarían afuera de las 100 a las que se repiten.
-        sql`(${schema.tasks.recurrence} <> 'once' or not exists (select 1 from task_completions c where c.task_id = ${schema.tasks.id} and c.undone_at is null and c.completed_at < now() - interval '7 days'))`,
+        sql`(${schema.tasks.recurrence} <> 'once' or not exists (select 1 from task_completions c where c.task_id = ${schema.tasks.id} and c.undone_at is null and c.completed_at < ${now.toISOString()}::timestamptz - interval '7 days'))`,
       ),
     )
     .orderBy(desc(schema.tasks.createdAt), desc(schema.tasks.id))

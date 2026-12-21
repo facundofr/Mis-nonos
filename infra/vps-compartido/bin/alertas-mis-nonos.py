@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 
 AR = timezone(timedelta(hours=-3))
 DIR = os.path.expanduser("~/.local/state/alertas-mis-nonos")
-TELEGRAM_ENV = os.path.expanduser("~/.hermes/profiles/coder/.env")
+TELEGRAM_ENV = os.path.expanduser("~/.config/avisos/telegram.env")
 MONITOR_ENV = os.path.expanduser("~/residencia360-secrets/monitor.env")
 CONTENEDORES = ["residencia360-app-1", "residencia360-worker-1", "residencia360-postgres-1"]
 LOGS_DE = ["residencia360-app-1", "residencia360-worker-1"]

@@ -255,8 +255,13 @@ e2e() {
   fi
   shift
   # Global: la trap corre al salir del script, cuando la función ya terminó.
+  # Se repone el valor exacto: vacío no es false (la app lo toma como prendido).
+  if ! grep -q '^REQUIRE_PRIVILEGED_2FA=' "$SECRETOS/app.env"; then
+    echo "Falta la línea REQUIRE_PRIVILEGED_2FA= en $SECRETOS/app.env" >&2
+    exit 1
+  fi
   E2E_2FA_ANTES=$(sed -n 's/^REQUIRE_PRIVILEGED_2FA=//p' "$SECRETOS/app.env")
-  trap 'con_2fa "${E2E_2FA_ANTES:-false}"; echo "2FA de staging otra vez en ${E2E_2FA_ANTES:-false}."' EXIT
+  trap 'con_2fa "$E2E_2FA_ANTES"; echo "REQUIRE_PRIVILEGED_2FA de staging, como estaba: «$E2E_2FA_ANTES»."' EXIT
   con_2fa true
   (
     set -a

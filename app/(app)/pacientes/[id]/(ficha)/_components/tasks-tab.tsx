@@ -42,7 +42,13 @@ function TaskStatus({
             por {task.lastDoneByName ?? "otra persona"}
             {task.lastDoneAt ? ` a las ${formatTime(task.lastDoneAt, timeZone)}` : ""}
           </span>
-          {canUndo ? <UndoCompletionButton taskId={task.id} title={task.title} /> : null}
+          {canUndo && task.lastDoneAt ? (
+            <UndoCompletionButton
+              taskId={task.id}
+              title={task.title}
+              mark={{ occurrenceOn: occurrence, completedAt: task.lastDoneAt.toISOString() }}
+            />
+          ) : null}
         </div>
       );
     }

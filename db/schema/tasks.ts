@@ -174,7 +174,9 @@ export const taskCompletions = pgTable(
       withCheck: sql`${inOrg} and ${systemOr("tasks.complete")}`,
     }),
     // Se toca para deshacer (quien la marcó, o quien gestiona el cuidado) y
-    // para volver a marcar una deshecha (cualquiera con tasks.complete).
+    // para volver a marcar una deshecha (cualquiera con tasks.complete). Una
+    // política no compara el antes y el después: que solo se pueda pasar de
+    // hecha a deshecha, y al revés, lo exige el trigger de 0063.
     pgPolicy("task_completions_update", {
       for: "update",
       to: appRole,

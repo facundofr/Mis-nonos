@@ -30,10 +30,15 @@
    - **quién:** quien la marcó, o quien gestiona el cuidado
      (`care.manage`), igual que cancelar una tarea. **Cuándo:** solo la de
      ahora (hoy o el turno en curso), la única que se ve; lo de otros días
-     queda como está;
+     queda como está. El botón manda la marca que se ve en pantalla: si
+     mientras tanto cambió el día o alguien la volvió a marcar, no se
+     deshace otra, avisa que hay que volver a abrir;
    - la base lo exige también: la política de UPDATE solo muestra la fila
      a quien la marcó, a `care.manage` o, si está deshecha, a quien la
-     vuelve a marcar; y no deja ponerla a nombre de otra persona. GRANT de
+     vuelve a marcar; y no deja ponerla a nombre de otra persona. Un
+     trigger (el primero del proyecto: una política no compara el antes y
+     el después) solo admite pasar de hecha a deshecha, sin tocar quién ni
+     cuándo, y de deshecha a hecha. GRANT de
      UPDATE solo de las columnas de la marca; sigue sin DELETE;
    - **historial:** la fila guarda la última marca; la secuencia completa
      queda en la auditoría (`task.completed` y `task.completion_undone`,

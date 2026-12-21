@@ -3,7 +3,7 @@
 
 # Archivo con TELEGRAM_BOT_TOKEN y TELEGRAM_ALLOWED_USERS (el mismo que usa
 # backup-diario.sh). Se puede cambiar con la variable AVISOS_ENV.
-AVISOS_ENV="${AVISOS_ENV:-$HOME/.hermes/profiles/coder/.env}"
+AVISOS_ENV="${AVISOS_ENV:-$HOME/.config/avisos/telegram.env}"
 
 # Manda un mensaje por Telegram. Nunca corta el script si falla.
 avisar() {

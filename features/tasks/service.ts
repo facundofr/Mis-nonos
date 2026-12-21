@@ -243,16 +243,19 @@ export async function completeTask(
  * Deshacer «hecha» (0038), si se marcó por error: solo la de ahora (hoy o
  * el turno en curso), y solo quien la marcó o quien gestiona el cuidado.
  * No se borra: queda quién la deshizo y cuándo, y la tarea vuelve a estar
- * para hacer.
+ * para hacer. `shown` es la marca que la persona tenía en pantalla: si ya es
+ * otra (cambió el día, o alguien la volvió a marcar), no se toca.
  */
 export async function undoTaskCompletion(
   tx: Transaction,
   actor: TenantContext,
   taskId: string,
+  shown: { occurrenceOn: string; completedAt: Date },
   now = new Date(),
 ): Promise<{ residentId: string; occurrenceOn: string }> {
   const task = await dueOccurrence(tx, taskId, now);
   const { occurrenceOn } = task;
+  if (shown.occurrenceOn !== occurrenceOn) throw new DomainError(CONCURRENT_CHANGE_MESSAGE);
   const occurrence = and(
     eq(schema.taskCompletions.taskId, taskId),
     eq(schema.taskCompletions.occurrenceOn, occurrenceOn),
@@ -264,19 +267,22 @@ export async function undoTaskCompletion(
     .where(
       and(
         occurrence,
+        // En milisegundos: es lo que llega a la pantalla.
+        sql`date_trunc('milliseconds', ${schema.taskCompletions.completedAt}) = ${shown.completedAt.toISOString()}::timestamptz`,
         sql`(${schema.taskCompletions.completedBy} = ${actor.userId} or (select app.current_user_can('care.manage')))`,
       ),
     )
     .returning({ completedBy: schema.taskCompletions.completedBy });
   if (!row) {
     const [done] = await tx
-      .select({ id: schema.taskCompletions.id })
+      .select({ completedAt: schema.taskCompletions.completedAt })
       .from(schema.taskCompletions)
       .where(occurrence);
+    if (!done) throw new DomainError("Esa tarea no está marcada como hecha.");
     throw new DomainError(
-      done
+      done.completedAt.getTime() === shown.completedAt.getTime()
         ? "Solo la puede deshacer quien la marcó o Administración."
-        : "Esa tarea no está marcada como hecha.",
+        : CONCURRENT_CHANGE_MESSAGE,
     );
   }
   await recordAudit(tx, actor, {

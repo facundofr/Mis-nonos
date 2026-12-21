@@ -15,6 +15,7 @@ import { taskSchema } from "@/features/tasks/schemas";
 import { cancelTask, completeTask, createTask, undoTaskCompletion } from "@/features/tasks/service";
 import { createDb, createPool } from "@/lib/db/client";
 import { withTenant, type TenantContext } from "@/lib/db/tenant";
+import { CONCURRENT_CHANGE_MESSAGE } from "@/lib/errors";
 
 import { domainError, pgErrorCode, resident, setupOrg, type TestOrg } from "./support/fixtures";
 
@@ -343,24 +344,28 @@ describe("La lista de la ficha (revisión de R3)", () => {
   it("no muestra las de una vez hechas hace más de 7 días, sí las que se repiten", async () => {
     const lia = await resident(owner, orgA, { firstName: "Lía" });
     const daily = await create(orgA.admin, lia, { title: "Hidratar" });
-    const once = await create(orgA.admin, lia, {
-      title: "Llevar al odontólogo",
-      recurrence: "once",
-    });
+    // La del odontólogo se creó y se hizo 8 días antes de NOW.
+    const earlier = new Date(NOW.getTime() - 8 * 24 * 3600 * 1000);
+    const once = await withTenant(app, orgA.admin, (tx) =>
+      createTask(
+        tx,
+        orgA.admin,
+        {
+          ...form({ title: "Llevar al odontólogo", recurrence: "once", startsOn: "2026-12-01" }),
+          residentId: lia,
+          clientRequestId: null,
+        },
+        earlier,
+      ),
+    );
     const recent = await create(orgA.admin, lia, {
       title: "Llamar a la familia",
       recurrence: "once",
     });
-    for (const id of [once, recent]) {
-      await withTenant(app, orgA.carer, (tx) => completeTask(tx, orgA.carer, id, NOW));
-    }
-    // La del odontólogo se hizo hace 8 días.
-    await owner
-      .update(schema.taskCompletions)
-      .set({ completedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) })
-      .where(eq(schema.taskCompletions.taskId, once));
+    await withTenant(app, orgA.carer, (tx) => completeTask(tx, orgA.carer, once, earlier));
+    await withTenant(app, orgA.carer, (tx) => completeTask(tx, orgA.carer, recent, NOW));
 
-    const ids = (await withTenant(app, orgA.admin, (tx) => listResidentTasks(tx, lia))).map(
+    const ids = (await withTenant(app, orgA.admin, (tx) => listResidentTasks(tx, lia, NOW))).map(
       (task) => task.id,
     );
     expect(ids).toContain(daily);
@@ -370,8 +375,12 @@ describe("La lista de la ficha (revisión de R3)", () => {
 });
 
 describe("Deshacer «hecha» (0038)", () => {
-  const undo = (person: TenantContext, taskId: string, now = NOW) =>
-    withTenant(app, person, (tx) => undoTaskCompletion(tx, person, taskId, now));
+  /** Por defecto, la persona ve en pantalla la marca de NOW. */
+  const undo = (
+    person: TenantContext,
+    taskId: string,
+    { shown = { occurrenceOn: "2026-12-09", completedAt: NOW }, now = NOW } = {},
+  ) => withTenant(app, person, (tx) => undoTaskCompletion(tx, person, taskId, shown, now));
   const complete = (person: TenantContext, taskId: string, now = NOW) =>
     withTenant(app, person, (tx) => completeTask(tx, person, taskId, now));
   const completion = async (taskId: string) => {
@@ -448,13 +457,43 @@ describe("Deshacer «hecha» (0038)", () => {
 
   it("solo la de ahora: la de ayer queda como estaba", async () => {
     const pepa = await resident(owner, orgA, { firstName: "Pepa" });
-    const task = await create(orgA.admin, pepa, { title: "Cambiar de posición" });
-    await complete(orgA.carer, task);
+    const daily = await create(orgA.admin, pepa, { title: "Cambiar de posición" });
+    await complete(orgA.carer, daily);
     const tomorrow = new Date(NOW.getTime() + 24 * 3600 * 1000);
-    expect(await domainError(undo(orgA.carer, task, tomorrow))).toBe(
-      "Esa tarea no está marcada como hecha.",
+    // La pantalla quedó abierta desde ayer: no se deshace la de hoy ni la de ayer.
+    await complete(orgA.carer, daily, tomorrow);
+    expect(await domainError(undo(orgA.admin, daily, { now: tomorrow }))).toBe(
+      CONCURRENT_CHANGE_MESSAGE,
     );
-    expect(await completion(task)).toMatchObject({ occurrenceOn: "2026-12-09", undoneAt: null });
+    const marks = await owner
+      .select({
+        on: schema.taskCompletions.occurrenceOn,
+        undoneAt: schema.taskCompletions.undoneAt,
+      })
+      .from(schema.taskCompletions)
+      .where(eq(schema.taskCompletions.taskId, daily))
+      .orderBy(schema.taskCompletions.occurrenceOn);
+    expect(marks).toEqual([
+      { on: "2026-12-09", undoneAt: null },
+      { on: "2026-12-10", undoneAt: null },
+    ]);
+  });
+
+  it("si otra persona la volvió a marcar, no deshace la marca nueva", async () => {
+    const nino = await resident(owner, orgA, { firstName: "Nino" });
+    const task = await create(orgA.admin, nino, { title: "Llevar al jardín" });
+    await complete(orgA.carer, task);
+    await undo(orgA.carer, task);
+    const later = new Date(NOW.getTime() + 10 * 60 * 1000);
+    await complete(orgA.psychologist, task, later);
+    // Administración tenía abierta la ficha con la primera marca.
+    expect(await domainError(undo(orgA.admin, task))).toBe(CONCURRENT_CHANGE_MESSAGE);
+    expect(await completion(task)).toMatchObject({
+      completedBy: orgA.psychologist.userId,
+      undoneAt: null,
+    });
+    await undo(orgA.admin, task, { shown: { occurrenceOn: "2026-12-09", completedAt: later } });
+    expect(await completion(task)).toMatchObject({ undoneBy: orgA.admin.userId });
   });
 
   it("la base no deja deshacer lo de otro ni dejarlo a nombre de otra persona", async () => {
@@ -481,6 +520,22 @@ describe("Deshacer «hecha» (0038)", () => {
         ),
       ),
     ).toBe("42501");
+    // Ni cambiar quién la hizo o cuándo sin deshacerla (trigger de 0063).
+    for (const [person, values] of [
+      [orgA.admin, { completedBy: orgA.admin.userId }],
+      [orgA.carer, { completedAt: new Date(NOW.getTime() - 3600 * 1000) }],
+    ] as const) {
+      expect(
+        await pgErrorCode(
+          withTenant(app, person, (tx) =>
+            tx
+              .update(schema.taskCompletions)
+              .set(values)
+              .where(eq(schema.taskCompletions.taskId, task)),
+          ),
+        ),
+      ).toBe("42501");
+    }
     // Ni una columna a medias (la base exige quién y cuándo juntos).
     expect(
       await pgErrorCode(

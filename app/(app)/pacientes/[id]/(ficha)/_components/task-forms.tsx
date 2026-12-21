@@ -158,9 +158,18 @@ export function CompleteTaskButton({ taskId, title }: { taskId: string; title: s
 }
 
 /** Deshacer «hecha» (0038): discreto, para no tocarlo sin querer. */
-export function UndoCompletionButton({ taskId, title }: { taskId: string; title: string }) {
+export function UndoCompletionButton({
+  taskId,
+  title,
+  mark,
+}: {
+  taskId: string;
+  title: string;
+  /** La marca que se ve: si mientras tanto cambió, no se deshace otra. */
+  mark: { occurrenceOn: string; completedAt: string };
+}) {
   const [state, action] = useActionState<FormState, FormData>(
-    undoTaskCompletionAction.bind(null, taskId),
+    undoTaskCompletionAction.bind(null, taskId, mark),
     null,
   );
   return (

@@ -10,6 +10,8 @@ import { inTenant, runAction } from "@/lib/actions";
 import { clientRequestIdFrom, fieldErrorsFrom, formValues, type FormState } from "@/lib/forms";
 
 const id = z.uuid();
+/** La marca que la persona ve en pantalla: así no se deshace otra. */
+const shownMark = z.object({ occurrenceOn: z.iso.date(), completedAt: z.iso.datetime() });
 
 const tasksTab = (residentId: string, notice: string) =>
   `/pacientes/${residentId}?tab=tareas&tarea=${notice}#tareas` as Route;
@@ -72,14 +74,20 @@ export async function completeTaskAction(
 /** Deshacer «hecha» si fue un error (0038): quien la marcó o care.manage. */
 export async function undoTaskCompletionAction(
   taskId: string,
+  mark: { occurrenceOn: string; completedAt: string },
   _previous: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  if (!id.safeParse(taskId).success) return { error: "Tarea inválida." };
+  const shown = shownMark.safeParse(mark);
+  if (!id.safeParse(taskId).success || !shown.success) return { error: "Tarea inválida." };
+  const { occurrenceOn, completedAt } = shown.data;
   let residentId = "";
   const result = await runAction("tasks.complete", async (context) => {
     ({ residentId } = await inTenant(context, (tx) =>
-      undoTaskCompletion(tx, context.tenant, taskId),
+      undoTaskCompletion(tx, context.tenant, taskId, {
+        occurrenceOn,
+        completedAt: new Date(completedAt),
+      }),
     ));
     return { success: "ok" };
   });
