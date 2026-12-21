@@ -48,6 +48,8 @@ export interface SetupProgress {
   emergencyService: boolean;
   catalogsReviewed: boolean;
   staffAdded: boolean;
+  /** Algún Profesional con especialidad: sin eso no hay ronda de evoluciones ni recordatorios. */
+  professionalsAdded: boolean;
   firstAdmission: boolean;
 }
 
@@ -69,6 +71,18 @@ export async function setupProgress(
         eq(schema.organizationMemberships.status, "active"),
       ),
     );
+  const [professionals] = await tx
+    .select({ value: count() })
+    .from(schema.organizationMemberships)
+    .innerJoin(schema.roles, eq(schema.roles.id, schema.organizationMemberships.roleId))
+    .where(
+      and(
+        eq(schema.organizationMemberships.organizationId, organizationId),
+        eq(schema.organizationMemberships.status, "active"),
+        eq(schema.roles.key, "profesional"),
+        isNotNull(schema.organizationMemberships.specialtyId),
+      ),
+    );
   const [residents] = await tx
     .select({ value: count() })
     .from(schema.residents)
@@ -78,6 +92,7 @@ export async function setupProgress(
     emergencyService: Boolean(site.emergencyServicePhone),
     catalogsReviewed: seen.has(catalogsKey),
     staffAdded: (members?.value ?? 0) >= 2,
+    professionalsAdded: (professionals?.value ?? 0) >= 1,
     firstAdmission: (residents?.value ?? 0) >= 1,
   };
 }

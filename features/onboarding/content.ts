@@ -15,7 +15,10 @@ export type WelcomeIcon =
   | "admission"
   | "activity"
   | "settings"
-  | "privacy";
+  | "privacy"
+  | "vitals"
+  | "tasks"
+  | "attendance";
 
 export interface WelcomeStep {
   key: string;
@@ -24,6 +27,8 @@ export interface WelcomeStep {
   body: string;
   /** Hace falta alguno de estos permisos. Sin lista, lo ve cualquiera. */
   anyOf?: readonly PermissionKey[];
+  /** No aparece si la persona tiene alguno de estos (otro paso ya lo cuenta). */
+  noneOf?: readonly PermissionKey[];
 }
 
 export const WELCOME_KEY = "welcome";
@@ -50,11 +55,33 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
     anyOf: ["care.record"],
   },
   {
+    key: "controles",
+    icon: "vitals",
+    title: "Controles y tareas",
+    body: "En la ficha, «Controles» registra presión, pulso, temperatura, saturación, glucemia y peso, con su gráfico; si un valor sale de rango o el peso baja mucho, se avisa a Administración. En «Tareas» dejás lo que hay que hacer, para una persona o un rol, una vez o todos los días.",
+    anyOf: ["vitals.record"],
+  },
+  {
+    key: "tareas",
+    icon: "tasks",
+    title: "Tareas del turno",
+    body: "En el Inicio ves las tareas que te tocan hoy o en tu turno. Tocá una para ir a la ficha y marcala hecha cuando la termines: queda tu nombre y la hora.",
+    anyOf: ["tasks.complete"],
+    noneOf: ["vitals.record"],
+  },
+  {
     key: "turno",
     icon: "handover",
     title: "Traspaso de turno",
     body: "Al terminar tu turno, en «Turno» lo entregás con una nota para quien entra.",
     anyOf: ["handover.deliver", "handover.confirm"],
+  },
+  {
+    key: "fichaje",
+    icon: "attendance",
+    title: "Fichaje",
+    body: "Al llegar y al irte, escaneá con la cámara del teléfono el QR de la entrada y tocá «Registrar entrada» o «Registrar salida»: queda la hora exacta.",
+    anyOf: ["attendance.record"],
   },
   {
     key: "ingresos",
@@ -66,15 +93,15 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
   {
     key: "actividad",
     icon: "activity",
-    title: "Avisos y actividad",
-    body: "La campana muestra tus avisos. En el Inicio ves la actividad reciente de toda la residencia y los legajos incompletos.",
+    title: "Avisos, actividad e indicadores",
+    body: "La campana muestra tus avisos. En el Inicio ves las alertas de los controles, la actividad reciente y los legajos incompletos. En «Indicadores» están los números del mes; desde la ficha bajás el PDF de evoluciones del mes y, en el historial de fichaje, las horas en CSV para Excel.",
     anyOf: ["audit.read_all"],
   },
   {
     key: "configuracion",
     icon: "settings",
     title: "Dejá todo listo",
-    body: "En Configuración cargás los datos de la residencia, el servicio de emergencias, los turnos y las categorías; en Usuarios y roles sumás al personal. En el Inicio tenés una lista con los pasos.",
+    body: "En Configuración cargás los datos de la residencia, el servicio de emergencias, los turnos, las categorías, las frases frecuentes de cada especialidad y cómo se ficha; en Usuarios y roles sumás al personal. En el Inicio tenés una lista con los pasos.",
     anyOf: ["settings.manage", "users.manage"],
   },
   {
@@ -89,7 +116,8 @@ export function welcomeStepsFor(permissions: ReadonlySet<PermissionKey>): Welcom
   return WELCOME_STEPS.filter(
     (step) =>
       !isSectionHidden(step.key) &&
-      (!step.anyOf || step.anyOf.some((permission) => permissions.has(permission))),
+      (!step.anyOf || step.anyOf.some((permission) => permissions.has(permission))) &&
+      !step.noneOf?.some((permission) => permissions.has(permission)),
   );
 }
 
@@ -101,7 +129,15 @@ export const TIPS = {
   },
   ficha: {
     title: "Todo el paciente, por pestañas",
-    body: "En «Evoluciones» leés lo que escribió cada profesional. En «Actividad» ves quién cambió qué y cuándo.",
+    body: "En «Evoluciones» leés lo que escribió cada profesional; en «Controles», los signos vitales y sus alertas; en «Tareas», lo que hay que hacer y quién lo hizo. En «Actividad» ves quién cambió qué y cuándo.",
+  },
+  controles: {
+    title: "Un error se anula, no se edita",
+    body: "Cada control queda con tu nombre y la hora. Si cargaste mal un valor, anulalo con el motivo y cargalo de nuevo: la alerta que había generado se cierra sola. Los puntos fuera de rango se marcan en el gráfico.",
+  },
+  indicadores: {
+    title: "Salen de lo que se carga",
+    body: "Cada número se calcula con lo registrado en la app en ese mes: si algo no cuadra, revisá que el personal cargue todo. Arriba elegís otro mes.",
   },
   evoluciones: {
     title: "Tu ronda de la semana",

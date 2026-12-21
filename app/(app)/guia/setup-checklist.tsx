@@ -40,6 +40,13 @@ export function SetupChecklist({ progress }: { progress: SetupProgress }) {
       href: "/usuarios/invitar",
     },
     {
+      done: progress.professionalsAdded,
+      title: "Profesionales con su especialidad",
+      detail:
+        "Sumá a cada Profesional con su especialidad: así tiene su ronda de evoluciones y el recordatorio de los jueves.",
+      href: "/usuarios",
+    },
+    {
       done: progress.firstAdmission,
       title: "Primer ingreso",
       detail: "Cargá un paciente con el ingreso guiado.",

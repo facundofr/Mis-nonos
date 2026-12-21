@@ -56,13 +56,14 @@
    una imagen de PostgreSQL con WAL-G 3.0.9, restic 0.19.1 y supercronic
    0.2.51 (`infra/postgres/Dockerfile`).
    - Desde el 02/11/2026, WAL-G, restic y el `gosu` de la imagen oficial
-     se compilan desde su código, en un commit fijo, con Go 1.27.3 y
+     se compilan desde su código, en un commit fijo, con Go 1.27.5 y
      algunas dependencias actualizadas. Los binarios publicados estaban
      hechos con un Go viejo y Trivy los marcaba. WAL-G lleva brotli y
-     libsodium, como el binario oficial. supercronic se sigue descargando
-     y verificando con su SHA-256.
-   - Caddy suma `go-jose` y `x/net` corregidos (`--replace` en xcaddy) y
-     los parches de Alpine. La imagen de la app no lleva npm ni corepack.
+     libsodium, como el binario oficial. supercronic se compila igual desde
+     el 21/12/2026: su binario publicado también quedó con un Go marcado.
+   - Caddy suma `go-jose`, `x/net` y `compress` corregidos (`--replace` en
+     xcaddy), se compila con Go 1.27.5 (`GOTOOLCHAIN`) y lleva los parches
+     de Alpine. La imagen de la app no lleva npm ni corepack.
    - **Base:**
      - PostgreSQL sube el WAL continuo con WAL-G; `archive_timeout=300`
        da una pérdida máxima de 5 minutos;

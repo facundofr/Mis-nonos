@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import { recordAudit } from "@/lib/audit";
@@ -18,7 +18,8 @@ import type { CancelTaskInput, TaskInput } from "./schemas";
  *   activo o internado fuera;
  * - las marca hechas cualquiera con tasks.complete (también Asistente),
  *   una vez por fecha (la del turno, si tiene);
- * - no se borran: se cancelan con motivo (quien la creó o care.manage).
+ * - no se borran: se cancelan con motivo (quien la creó o care.manage);
+ * - «hecha» se deshace si fue un error (0038): quien la marcó o care.manage.
  * La auditoría no lleva el texto de la tarea (puede tener datos de salud).
  */
 
@@ -162,15 +163,15 @@ export async function cancelTask(
 }
 
 /**
- * Marcar hecha la tarea de hoy (o del turno en curso). Queda quién y cuándo;
- * dos veces la misma fecha, no.
+ * La fecha de la tarea que toca ahora: hoy, o la del turno en curso (la del
+ * turno noche que empezó ayer es la de ayer). Es la única que se marca y la
+ * única que se deshace: las de otros días ya no se ven.
  */
-export async function completeTask(
+async function dueOccurrence(
   tx: Transaction,
-  actor: TenantContext,
   taskId: string,
-  now = new Date(),
-): Promise<{ residentId: string; occurrenceOn: string }> {
+  now: Date,
+): Promise<{ residentId: string; siteId: string; occurrenceOn: string }> {
   const [task] = await tx
     .select({
       residentId: schema.tasks.residentId,
@@ -196,7 +197,22 @@ export async function completeTask(
   );
   if (!occurrenceOn) throw new DomainError("Esta tarea es de otro turno.");
   if (!isDueOn(task, occurrenceOn)) throw new DomainError("Esta tarea no toca hoy.");
+  return { residentId: task.residentId, siteId: task.siteId, occurrenceOn };
+}
 
+/**
+ * Marcar hecha la tarea de hoy (o del turno en curso). Queda quién y cuándo;
+ * dos veces la misma fecha, no. Si se había deshecho (0038), la misma fila
+ * se vuelve a marcar a nombre de quien la hizo ahora.
+ */
+export async function completeTask(
+  tx: Transaction,
+  actor: TenantContext,
+  taskId: string,
+  now = new Date(),
+): Promise<{ residentId: string; occurrenceOn: string }> {
+  const task = await dueOccurrence(tx, taskId, now);
+  const { occurrenceOn } = task;
   const [row] = await tx
     .insert(schema.taskCompletions)
     .values({
@@ -206,8 +222,10 @@ export async function completeTask(
       completedBy: actor.userId,
       completedAt: now,
     })
-    .onConflictDoNothing({
+    .onConflictDoUpdate({
       target: [schema.taskCompletions.taskId, schema.taskCompletions.occurrenceOn],
+      set: { completedBy: actor.userId, completedAt: now, undoneAt: null, undoneBy: null },
+      setWhere: isNotNull(schema.taskCompletions.undoneAt),
     })
     .returning({ id: schema.taskCompletions.id });
   if (!row) throw new DomainError("Esa tarea ya estaba hecha.");
@@ -217,6 +235,66 @@ export async function completeTask(
     entityId: taskId,
     siteId: task.siteId,
     metadata: { residentId: task.residentId, occurrenceOn },
+  });
+  return { residentId: task.residentId, occurrenceOn };
+}
+
+/**
+ * Deshacer «hecha» (0038), si se marcó por error: solo la de ahora (hoy o
+ * el turno en curso), y solo quien la marcó o quien gestiona el cuidado.
+ * No se borra: queda quién la deshizo y cuándo, y la tarea vuelve a estar
+ * para hacer. `shown` es la marca que la persona tenía en pantalla: si ya es
+ * otra (cambió el día, o alguien la volvió a marcar), no se toca.
+ */
+export async function undoTaskCompletion(
+  tx: Transaction,
+  actor: TenantContext,
+  taskId: string,
+  shown: { occurrenceOn: string; completedAt: Date },
+  now = new Date(),
+): Promise<{ residentId: string; occurrenceOn: string }> {
+  const task = await dueOccurrence(tx, taskId, now);
+  const { occurrenceOn } = task;
+  if (shown.occurrenceOn !== occurrenceOn) throw new DomainError(CONCURRENT_CHANGE_MESSAGE);
+  const occurrence = and(
+    eq(schema.taskCompletions.taskId, taskId),
+    eq(schema.taskCompletions.occurrenceOn, occurrenceOn),
+    isNull(schema.taskCompletions.undoneAt),
+  );
+  const [row] = await tx
+    .update(schema.taskCompletions)
+    .set({ undoneAt: now, undoneBy: actor.userId })
+    .where(
+      and(
+        occurrence,
+        // En milisegundos: es lo que llega a la pantalla.
+        sql`date_trunc('milliseconds', ${schema.taskCompletions.completedAt}) = ${shown.completedAt.toISOString()}::timestamptz`,
+        sql`(${schema.taskCompletions.completedBy} = ${actor.userId} or (select app.current_user_can('care.manage')))`,
+      ),
+    )
+    .returning({ completedBy: schema.taskCompletions.completedBy });
+  if (!row) {
+    const [done] = await tx
+      .select({ completedAt: schema.taskCompletions.completedAt })
+      .from(schema.taskCompletions)
+      .where(occurrence);
+    if (!done) throw new DomainError("Esa tarea no está marcada como hecha.");
+    throw new DomainError(
+      done.completedAt.getTime() === shown.completedAt.getTime()
+        ? "Solo la puede deshacer quien la marcó o Administración."
+        : CONCURRENT_CHANGE_MESSAGE,
+    );
+  }
+  await recordAudit(tx, actor, {
+    action: "task.completion_undone",
+    entityType: "task",
+    entityId: taskId,
+    siteId: task.siteId,
+    metadata: {
+      residentId: task.residentId,
+      occurrenceOn,
+      markedBySamePerson: row.completedBy === actor.userId,
+    },
   });
   return { residentId: task.residentId, occurrenceOn };
 }

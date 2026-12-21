@@ -1,0 +1,9 @@
+-- Deshacer «hecha» en las tareas (docs/decisions/0038): la marca queda sin
+-- efecto con quién y cuándo (undone_*), y si después se hace, la misma fila
+-- se vuelve a marcar. La clave única de 0060 no cambia: la versión anterior
+-- de la app sigue marcando tareas. Solo agrega. Los GRANT van en 0063.
+ALTER TABLE "task_completions" ADD COLUMN "undone_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "task_completions" ADD COLUMN "undone_by" uuid;--> statement-breakpoint
+ALTER TABLE "task_completions" ADD CONSTRAINT "task_completions_undone_by_users_id_fk" FOREIGN KEY ("undone_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "task_completions" ADD CONSTRAINT "task_completions_undone_check" CHECK (("task_completions"."undone_at" is null) = ("task_completions"."undone_by" is null));--> statement-breakpoint
+CREATE POLICY "task_completions_update" ON "task_completions" AS PERMISSIVE FOR UPDATE TO "r360_app" USING (organization_id = (select app.current_org_id()) and ((select app.current_user_id()) is null or (select app.current_user_can('tasks.complete'))) and (undone_at is not null or completed_by = (select app.current_user_id()) or (select app.current_user_can('care.manage')))) WITH CHECK (organization_id = (select app.current_org_id()) and ((select app.current_user_id()) is null or (select app.current_user_can('tasks.complete'))) and ((select app.current_user_id()) is null or (undone_at is null and completed_by = (select app.current_user_id())) or (undone_at is not null and undone_by = (select app.current_user_id()))));

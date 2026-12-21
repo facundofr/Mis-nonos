@@ -3,10 +3,13 @@
 import {
   ArrowRightLeft,
   ClipboardPlus,
+  HeartPulse,
   History,
   House,
+  ListChecks,
   LockKeyhole,
   NotebookPen,
+  QrCode,
   Settings,
   Users,
   type LucideIcon,
@@ -28,6 +31,9 @@ const ICONS: Record<WelcomeIcon, LucideIcon> = {
   activity: History,
   settings: Settings,
   privacy: LockKeyhole,
+  vitals: HeartPulse,
+  tasks: ListChecks,
+  attendance: QrCode,
 };
 
 /**
