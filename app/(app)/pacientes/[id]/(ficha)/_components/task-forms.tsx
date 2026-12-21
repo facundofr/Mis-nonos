@@ -64,7 +64,7 @@ export function TaskForm({
           />
         )}
       </Field>
-      <Field id="taskNotes" label="Indicaciones (opcional)" error={error("notes")}>
+      <Field id="taskNotes" label="Detalles de la tarea (opcional)" error={error("notes")}>
         {(control) => (
           <Textarea
             {...control}
