@@ -274,11 +274,15 @@ describe("Jueves: a quién le falta esta semana", () => {
         }))
         .sort((x, y) => x.userId.localeCompare(y.userId)),
     ).toEqual(
-      [ids.kine, ids.kineNoEmail]
-        .map((who) => ({
+      // Lucía no evolucionó a nadie: las de Pablo no cuentan para ella (0039).
+      [
+        { who: ids.kine, pending: 1 },
+        { who: ids.kineNoEmail, pending: 2 },
+      ]
+        .map(({ who, pending }) => ({
           userId: who.userId,
           specialtyName: "Kinesiología",
-          pending: 1,
+          pending,
           total: 2,
           weekStart: "2026-12-07",
         }))
@@ -305,7 +309,10 @@ describe("Jueves: a quién le falta esta semana", () => {
     expect(notices.map((row) => row.recipientUserId).sort()).toEqual(
       [ids.kine.userId, ids.kineNoEmail.userId].sort(),
     );
-    expect(notices[0]).toMatchObject({
+    expect(notices.find((row) => row.recipientUserId === ids.kineNoEmail.userId)).toMatchObject({
+      title: "Te faltan 2 evoluciones de esta semana",
+    });
+    expect(notices.find((row) => row.recipientUserId === ids.kine.userId)).toMatchObject({
       organizationId: ids.orgA,
       title: "Te falta 1 evolución de esta semana",
       body: "Kinesiología: llevás 1 de 2 pacientes. La semana cierra el domingo.",
@@ -393,7 +400,7 @@ describe("Jueves: a quién le falta esta semana", () => {
 });
 
 describe("Lunes: resumen de la semana anterior", () => {
-  it("cuenta por especialidad cuántos quedaron sin evolución", async () => {
+  it("cuenta por profesional cuántos quedaron sin evolución", async () => {
     // El lunes a la mañana ya hay una de la semana nueva: no cuenta para la anterior.
     await evolve(ids.kine, ids.bruno, "2026-12-14", "08:00", MONDAY);
     const summaries = await withSystemTenant(app, ids.orgA, (tx) => lastWeekSummaries(tx, MONDAY));
@@ -402,13 +409,17 @@ describe("Lunes: resumen de la semana anterior", () => {
     );
     const [summary] = summaries;
     expect(summary).toMatchObject({ weekStart: "2026-12-07", residents: 2 });
-    const byName = Object.fromEntries(summary!.rows.map((row) => [row.specialtyName, row.missing]));
-    // Kinesiología: le faltó a Bruno (la anulada y la del domingo anterior no cuentan).
-    expect(byName["Kinesiología"]).toBe(1);
-    expect(byName["Psicología"]).toBe(0);
+    const byName = Object.fromEntries(
+      summary!.rows.map((row) => [row.professionalName, row.missing]),
+    );
+    // Pablo: le faltó Bruno (la anulada y la del domingo anterior no cuentan).
+    expect(byName["Pablo Kine"]).toBe(1);
+    expect(byName["Lucía Kine"]).toBe(2);
+    expect(byName["Sofía Psico"]).toBe(0);
     // Sin profesionales con cuenta ni evoluciones, o desactivada: no aparece.
-    expect(byName["Odontología"]).toBeUndefined();
-    expect(byName["Nutrición"]).toBeUndefined();
+    expect(new Set(summary!.rows.map((row) => row.specialtyName))).toEqual(
+      new Set(["Kinesiología", "Psicología"]),
+    );
   });
 
   it("avisa y manda el email a Master y Administración, una sola vez", async () => {
@@ -426,13 +437,13 @@ describe("Lunes: resumen de la semana anterior", () => {
     expect(notices[0]).toMatchObject({
       organizationId: ids.orgA,
       title: "Evoluciones de la semana del lunes 07/12",
-      body: "Sin evolución: Kinesiología 1 (de 2 pacientes).",
+      body: "Sin evolución: Kinesiología (Lucía Kine) 2, Kinesiología (Pablo Kine) 1 (de 2 pacientes).",
       link: "/evoluciones",
     });
     const emails = sentTo(sender, await emailsOf(managers));
     expect(emails).toHaveLength(2);
-    expect(emails[0]!.text).toContain("Kinesiología: 1 paciente sin evolución");
-    expect(emails[0]!.text).toContain("Psicología: todos con evolución");
+    expect(emails[0]!.text).toContain("Kinesiología (Pablo Kine): 1 paciente sin evolución");
+    expect(emails[0]!.text).toContain("Psicología (Sofía Psico): todos con evolución");
     for (const message of emails) {
       expect(message.text).not.toContain(PATIENT_LAST_NAME);
       expect(message.html).not.toContain(PATIENT_LAST_NAME);
@@ -443,7 +454,7 @@ describe("Lunes: resumen de la semana anterior", () => {
     const [notice] = await noticesOf("care.week_summary", [ids.adminB.userId]);
     expect(notice).toMatchObject({
       organizationId: ids.orgB,
-      body: "Sin evolución: Kinesiología 1 (de 1 paciente).",
+      body: "Sin evolución: Kinesiología (Beatriz Kine) 1 (de 1 paciente).",
     });
   });
 });

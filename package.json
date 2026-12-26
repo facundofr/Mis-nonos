@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@react-pdf/renderer": "4.9.0",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.16",
     "clsx": "2.1.1",
     "drizzle-orm": "0.45.4",
     "lucide-react": "1.61.0",

@@ -185,10 +185,21 @@ export function roundReminderEmail(input: {
   return { to: input.to, subject, text, html };
 }
 
+export interface WeekSummaryLine {
+  specialtyName: string;
+  /** Falta en los resúmenes guardados antes de 0039 y en especialidades sin cuentas. */
+  professionalName?: string | null;
+  missing: number;
+}
+
+/** "Kinesiología (Pablo Díaz)", para el aviso y el email del lunes. */
+export const weekSummaryLabel = (row: WeekSummaryLine) =>
+  row.professionalName ? `${row.specialtyName} (${row.professionalName})` : row.specialtyName;
+
 /**
  * Resumen del lunes a Master y Administración (D13 del roadmap): cuántos
- * pacientes quedaron sin evolución por especialidad la semana anterior. Solo
- * cantidades.
+ * pacientes quedaron sin evolución de cada Profesional la semana anterior.
+ * Solo cantidades.
  */
 export function weekSummaryEmail(input: {
   to: string;
@@ -196,12 +207,12 @@ export function weekSummaryEmail(input: {
   siteName: string;
   weekLabel: string;
   residents: number;
-  rows: { specialtyName: string; missing: number }[];
+  rows: WeekSummaryLine[];
   url: string;
 }): EmailMessage {
   const subject = `Evoluciones de la ${input.weekLabel} · ${input.siteName}`;
-  const line = (row: { specialtyName: string; missing: number }) =>
-    `${row.specialtyName}: ${
+  const line = (row: WeekSummaryLine) =>
+    `${weekSummaryLabel(row)}: ${
       row.missing === 0
         ? "todos con evolución"
         : `${row.missing} ${row.missing === 1 ? "paciente" : "pacientes"} sin evolución`

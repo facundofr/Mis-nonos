@@ -1,7 +1,8 @@
 # 0035 — Equipo tratante por paciente
 
 - **Fecha:** 09/12/2026
-- **Estado:** aceptada. Es B1 del roadmap y resuelve C10 (la ronda de cada
+- **Estado:** reemplazada por 0039 (26/12/2026): ya no se asignan pacientes.
+  Antes: aceptada. Es B1 del roadmap y resuelve C10 (la ronda de cada
   Profesional mostraba a todos los pacientes). Completa F2-CT-01 en la
   parte del equipo por paciente; el catálogo de profesionales externos
   (0017) queda como está.

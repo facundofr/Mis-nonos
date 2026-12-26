@@ -12,7 +12,7 @@ import { createNotifications } from "@/features/notifications/service";
 import type { Database } from "@/lib/db/client";
 import { withSystemTenant } from "@/lib/db/tenant";
 import { deliverEmail } from "@/lib/email/senders";
-import { roundReminderEmail, weekSummaryEmail } from "@/lib/email/templates";
+import { roundReminderEmail, weekSummaryEmail, weekSummaryLabel } from "@/lib/email/templates";
 import type { EmailMessage, EmailSender } from "@/lib/email/types";
 import { formatDateKey } from "@/lib/time/format";
 
@@ -63,7 +63,7 @@ interface Delivery {
   recipient: Recipient;
   kind: ReminderKind;
   weekStart: string;
-  /** Solo cantidades y nombres de especialidades. */
+  /** Solo cantidades y nombres de especialidades y profesionales. */
   payload: Record<string, unknown>;
   notification: { title: string; body: string };
   /** El email, con lo guardado en la fila (lo mismo que dijo el aviso). */
@@ -224,9 +224,9 @@ function summaryDelivery(reminder: WeekSummaryReminder, appUrl: string): Deliver
       title: `Evoluciones de la ${weekLabel(reminder.weekStart)}`,
       body:
         missing.length === 0
-          ? `Los ${reminder.residents} pacientes tuvieron su evolución en cada especialidad.`
+          ? `Los ${reminder.residents} pacientes tuvieron la evolución de cada profesional.`
           : `Sin evolución: ${missing
-              .map((row) => `${row.specialtyName} ${row.missing}`)
+              .map((row) => `${weekSummaryLabel(row)} ${row.missing}`)
               .join(
                 ", ",
               )} (de ${reminder.residents} ${plural(reminder.residents, "paciente", "pacientes")}).`,

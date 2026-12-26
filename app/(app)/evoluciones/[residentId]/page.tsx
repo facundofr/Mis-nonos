@@ -8,7 +8,12 @@ import { sinceText } from "@/components/care/evolution-round";
 import { Avatar } from "@/components/ui/avatar";
 import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
-import { lastEncounterOf, listSnippets, mySpecialty } from "@/features/care/queries";
+import {
+  evolvedThisWeek,
+  lastEncounterOf,
+  listSnippets,
+  mySpecialty,
+} from "@/features/care/queries";
 import { fullName } from "@/features/residents/format";
 import { getResident, listAllergies } from "@/features/residents/queries";
 import { taskAssigneeOptions } from "@/features/tasks/queries";
@@ -39,6 +44,9 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
     getPermissions(context),
   ]);
 
+  const now = new Date();
+  const week = startOfLocalWeek(now, site.timezone);
+
   const data = await inTenant(context, async (tx) => {
     const specialty = await mySpecialty(tx, context.user.id);
     if (!specialty) return null;
@@ -49,6 +57,13 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
       resident,
       allergies: await listAllergies(tx, residentId),
       last: await lastEncounterOf(tx, { residentId, specialtyId: specialty.id }),
+      // Cada profesional tiene su evolución de la semana (0039).
+      doneThisWeek: await evolvedThisWeek(tx, {
+        residentId,
+        specialtyId: specialty.id,
+        authorId: context.user.id,
+        weekStart: week.at,
+      }),
       // Las frases frecuentes activas de su especialidad (D14).
       snippets: await listSnippets(tx, { specialtyId: specialty.id, activeOnly: true }),
       // Para crear una tarea sin salir de acá (B4, 0036; R4).
@@ -69,10 +84,7 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
   const snippets = (data.snippets ?? []).map(({ id, text }) => ({ id, text }));
   const name = fullName(resident);
   const inactive = !["active", "hospitalized"].includes(resident.status);
-  const now = new Date();
   const local = toLocal(now, site.timezone);
-  const week = startOfLocalWeek(now, site.timezone);
-  const doneThisWeek = last !== null && last.occurredAt.getTime() >= week.at.getTime();
   const lastBy = last
     ? last.createdBy === context.user.id
       ? "vos"
@@ -156,9 +168,9 @@ export default async function EvolvePage({ params }: PageProps<"/evoluciones/[re
         </p>
       )}
 
-      {doneThisWeek ? (
+      {data.doneThisWeek ? (
         <Notice tone="info">
-          Ya tiene la evolución de esta semana. Si hace falta, podés agregar otra.
+          Ya hiciste su evolución de esta semana. Si hace falta, podés agregar otra.
         </Notice>
       ) : null}
 

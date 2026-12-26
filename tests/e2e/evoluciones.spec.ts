@@ -127,5 +127,6 @@ test("un kinesiólogo hace su ronda, la psicóloga la lee y Administración ve e
   await shot(page, "7-inicio-administracion");
   await semana.getByRole("link", { name: /Psicología/ }).click();
   await expect(page.getByRole("heading", { name: /Les falta esta semana/ })).toContainText("(2)");
+  await expect(page.getByText(/Sofía Paz · Semana del lunes/)).toBeVisible();
   await shot(page, "8-resumen-psicologia");
 });

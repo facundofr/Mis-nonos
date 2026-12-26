@@ -513,6 +513,7 @@ export const careAlerts = pgTable(
 );
 
 /**
+ * Sin uso en la app desde 0039: todos los profesionales evolucionan a todos.
  * Equipo tratante (B1 del roadmap, docs/decisions/0035): qué Profesionales
  * de la residencia (cuentas con especialidad) atienden a cada paciente. Lo
  * arman Master y Administración desde la ficha (care.manage); lo ve quien

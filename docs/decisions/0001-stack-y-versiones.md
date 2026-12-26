@@ -27,7 +27,7 @@
 | node-postgres     | 8.23.1                          | Etapa 2.2 (`pg`, con `@types/pg` 8.23.1)                        |
 | Testcontainers    | 12.2.1                          | Etapa 2.2 (`@testcontainers/postgresql` 12.2.1)                 |
 | tsx               | 4.23.15                         | Etapa 2.2; corre los scripts de `db/`                           |
-| Better Auth       | 1.7.14                          | Etapa 2.3; ver desvío 4 y docs/decisions/0003                   |
+| Better Auth       | 1.7.16                          | Etapa 2.3; ver desvío 4 y docs/decisions/0003                   |
 | uqr               | 0.1.2                           | Etapa 2.3; QR del 2FA, sin dependencias                         |
 | pg-boss           | 12.38.0                         | Etapa 2.5; cola de trabajos del worker (docs/decisions/0005)    |
 | pino              | 10.4.0                          | Etapa 2.5; logs en JSON                                         |
@@ -56,6 +56,8 @@ se fijan cuando se incorporan, y se agregan a esta tabla.
    (01/11/2026) y pnpm la bloquea por antigüedad. Las notas de la 1.7.14
    y la 1.7.15 no traen arreglos de seguridad que afecten a esta
    configuración; se actualiza con Renovate.
+   El 26/12/2026 se pasó a la 1.7.16 por GHSA-q747-mqgr-4gh7 (teléfonos sin
+   verificar). La app no usa ese plugin, pero la CI no acepta el aviso.
 5. **nodemailer 10.2.1 y Mailpit 1.32.0, no las últimas.** nodemailer
    10.3.x y Mailpit 1.33 tenían menos de una semana el 01/11/2026. Se
    eligió la última versión con más de una semana, como en el desvío 3.

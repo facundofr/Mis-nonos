@@ -36,8 +36,8 @@
    una excepción: si la base se cae justo después de que el email salió y
    antes de anotarlo, el reintento lo vuelve a mandar. La entrega es «al
    menos una vez», y es aceptable para un recordatorio.
-   Desde 0035, el jueves cuenta solo a los pacientes asignados a quien los
-   tiene.
+   Desde 0039, el jueves cuenta a todos los pacientes que esa persona no
+   evolucionó, y el lunes resume por profesional.
 
 3. **Frases frecuentes por especialidad (D14).**
    - **Qué son:** botones sobre el texto de la evolución que suman una

@@ -6,7 +6,6 @@ import { z } from "zod";
 import { Notice } from "@/components/ui/notice";
 import { listEntityActivity } from "@/features/activity/queries";
 import { listEncounters, mySpecialty, residentEncounterSpecialties } from "@/features/care/queries";
-import { careTeamCandidates, listCareTeam } from "@/features/care-team/queries";
 import { listResidentDocuments } from "@/features/documents/queries";
 import { ageOn, fullName } from "@/features/residents/format";
 import { getResident, listAllergies, listContacts } from "@/features/residents/queries";
@@ -21,7 +20,6 @@ import { localDateKey, toLocal } from "@/lib/time/zoned";
 
 import { PageTip } from "../../../guia/page-tip";
 import { ActivityTab } from "./_components/activity-tab";
-import { CareTeamCard } from "./_components/care-team-card";
 import { ContactsTab } from "./_components/contacts-tab";
 import { EvolutionsTab } from "./_components/evolutions-tab";
 import { FichaTabs } from "./_components/ficha-tabs";
@@ -78,14 +76,6 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
             })
           : [],
       evolutionSpecialties: tab === "evoluciones" ? await residentEncounterSpecialties(tx, id) : [],
-      // Equipo tratante (B1, 0035): en la pestaña Evoluciones, con care.read.
-      careTeam: tab === "evoluciones" ? await listCareTeam(tx, id) : [],
-      careTeamCandidates:
-        tab === "evoluciones" &&
-        permissions.has("care.manage") &&
-        ["active", "hospitalized"].includes(resident.status)
-          ? await careTeamCandidates(tx)
-          : null,
       mySpecialty:
         tab === "evoluciones" && permissions.has("care.record")
           ? await mySpecialty(tx, context.user.id)
@@ -160,16 +150,6 @@ export default async function ResidentPage({ params, searchParams }: PageProps<"
           allergies={allergies}
           age={age}
           canEditAllergies={canUpdate && !discharged}
-        />
-      ) : null}
-
-      {tab === "evoluciones" ? (
-        <CareTeamCard
-          residentId={id}
-          team={data.careTeam}
-          candidates={data.careTeamCandidates}
-          canManage={permissions.has("care.manage")}
-          notice={query.equipo === "sumado" || query.equipo === "quitado" ? query.equipo : null}
         />
       ) : null}
 

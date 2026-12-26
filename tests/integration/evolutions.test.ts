@@ -7,9 +7,12 @@ import * as schema from "@/db/schema";
 import {
   listEncounters,
   mySpecialty,
+  countRoundProgress,
+  evolvedThisWeek,
+  getSpecialtyProfessional,
   roundProgress,
   weeklyRound,
-  weekSummaryBySpecialty,
+  weekSummaryByProfessional,
 } from "@/features/care/queries";
 import {
   EVOLUTION_REASON,
@@ -462,17 +465,127 @@ describe("Ronda de la semana", () => {
     expect(roundProgress(round)).toEqual({ done: 1, total: 2 });
   });
 
-  it("Administración ve el resumen por especialidad", async () => {
+  it("Administración ve el resumen por profesional", async () => {
     const summary = await withTenant(app, org.director, (tx) =>
-      weekSummaryBySpecialty(tx, { siteId: org.siteId, weekStart: WEEK.at }),
+      weekSummaryByProfessional(tx, { siteId: org.siteId, weekStart: WEEK.at }),
     );
     expect(summary.residents).toBe(2);
     const byName = Object.fromEntries(summary.rows.map((row) => [row.name, row]));
-    expect(byName["Kinesiología"]).toMatchObject({ done: 1, professionals: 1 });
+    expect(byName["Kinesiología"]).toMatchObject({ done: 1, professionalName: "Pablo Kine" });
     // La de psicología de esta semana está anulada.
-    expect(byName["Psicología"]).toMatchObject({ done: 0, professionals: 1 });
+    expect(byName["Psicología"]).toMatchObject({ done: 0, professionalName: "Sofía Psico" });
     // Sin profesionales con cuenta ni evoluciones, no aparece.
     expect(byName["Odontología"]).toBeUndefined();
+  });
+});
+
+// docs/decisions/0039: con dos profesionales de la misma especialidad, cada
+// uno evoluciona a todos y la evolución de uno no cuenta para el otro.
+describe("Dos profesionales de la misma especialidad", () => {
+  let second: TenantContext;
+  const kinesiology = () => org.specialties["Kinesiología"]!;
+  const options = (authorId?: string) => ({
+    siteId: org.siteId,
+    specialtyId: kinesiology(),
+    weekStart: WEEK.at,
+    authorId,
+  });
+
+  async function roundOf(person: TenantContext) {
+    const rows = await withTenant(app, person, (tx) => weeklyRound(tx, options(person.userId)));
+    const counted = await withTenant(app, person, (tx) =>
+      countRoundProgress(tx, options(person.userId)),
+    );
+    expect(counted).toEqual(roundProgress(rows));
+    return rows.map((row) => [row.firstName, row.doneThisWeek]);
+  }
+
+  beforeAll(async () => {
+    second = await member(org.organizationId, "Zoe Kine", "profesional", kinesiology());
+  });
+
+  it("cada uno ve a todos los pacientes y solo cuentan las suyas", async () => {
+    // Pablo ya evolucionó a Ana; a Zoe le faltan todos.
+    expect(await roundOf(second)).toEqual([
+      ["Ana", false],
+      ["Bruno", false],
+      ["Carmen", false],
+    ]);
+    await withTenant(app, second, (tx) =>
+      recordEvolution(tx, second, { ...evolution(), residentId: org.residents.bruno }, NOW),
+    );
+    expect(await roundOf(second)).toEqual([
+      ["Ana", false],
+      ["Bruno", true],
+      ["Carmen", false],
+    ]);
+    expect(await roundOf(org.kinesiologist)).toEqual([
+      ["Ana", true],
+      ["Bruno", false],
+      ["Carmen", false],
+    ]);
+    // Sin persona, la especialidad entera.
+    expect(await withTenant(app, org.director, (tx) => countRoundProgress(tx, options()))).toEqual({
+      done: 2,
+      total: 2,
+    });
+  });
+
+  it("al evolucionar sabe si ya hizo la suya, no la del colega", async () => {
+    const done = (person: TenantContext) =>
+      withTenant(app, person, (tx) =>
+        evolvedThisWeek(tx, {
+          residentId: org.residents.bruno,
+          specialtyId: kinesiology(),
+          authorId: person.userId,
+          weekStart: WEEK.at,
+        }),
+      );
+    expect(await done(second)).toBe(true);
+    expect(await done(org.kinesiologist)).toBe(false);
+  });
+
+  it("Administración los ve por separado y puede abrir la ronda de cada uno", async () => {
+    const { rows } = await withTenant(app, org.director, (tx) =>
+      weekSummaryByProfessional(tx, { siteId: org.siteId, weekStart: WEEK.at }),
+    );
+    expect(
+      rows
+        .filter((row) => row.specialtyId === kinesiology())
+        .map((row) => [row.professionalName, row.done]),
+    ).toEqual([
+      ["Pablo Kine", 1],
+      ["Zoe Kine", 1],
+    ]);
+    const find = (userId: string) =>
+      withTenant(app, org.director, (tx) =>
+        getSpecialtyProfessional(tx, { userId, specialtyId: kinesiology() }),
+      );
+    expect(await find(second.userId)).toEqual({ id: second.userId, name: "Zoe Kine" });
+    expect(await find(org.psychologist.userId)).toBeNull();
+  });
+
+  it("una atención cargada a nombre de un externo no cuenta como propia", async () => {
+    const [external] = await owner
+      .insert(schema.professionals)
+      .values({
+        organizationId: org.organizationId,
+        name: "Externo de prueba",
+        specialtyId: kinesiology(),
+      })
+      .returning({ id: schema.professionals.id });
+    await owner.insert(schema.careEncounters).values({
+      organizationId: org.organizationId,
+      siteId: org.siteId,
+      residentId: org.residents.ana,
+      specialtyId: kinesiology(),
+      professionalId: external!.id,
+      occurredAt: NOW,
+      location: "in_house",
+      reason: "Control",
+      createdBy: second.userId,
+    });
+    expect((await roundOf(second))[0]).toEqual(["Ana", false]);
   });
 });
 
