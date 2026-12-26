@@ -1,18 +1,17 @@
-import type { Route } from "next";
 import Link from "next/link";
 
 import { WeekSummaryList } from "@/components/care/evolution-round";
 import { Card, CardHeader } from "@/components/ui/card";
-import { weekSummaryBySpecialty, type SpecialtyWeekRow } from "@/features/care/queries";
+import { weekSummaryByProfessional, type WeekRow } from "@/features/care/queries";
 import { inTenant } from "@/lib/actions";
 
 import type { HomeContext } from "./home-context";
 
-/** Evoluciones de la semana por especialidad (Administración y Master, sin especialidad). */
+/** Evoluciones de la semana por profesional (Administración y Master, sin especialidad). */
 export async function WeekSummary({ home }: { home: HomeContext }) {
   const { context, permissions, site, weekStart, weekLabel, now } = home;
   const summary = await inTenant(context, (tx) =>
-    weekSummaryBySpecialty(tx, { siteId: site.id, weekStart }),
+    weekSummaryByProfessional(tx, { siteId: site.id, weekStart }),
   );
   return (
     <WeekSummaryCard
@@ -25,7 +24,7 @@ export async function WeekSummary({ home }: { home: HomeContext }) {
   );
 }
 
-/** "Evoluciones de la semana" de Administración: una fila por especialidad (0026). */
+/** "Evoluciones de la semana" de Administración: una fila por profesional (0026, 0039). */
 export function WeekSummaryCard({
   summary,
   weekLabel,
@@ -33,7 +32,7 @@ export function WeekSummaryCard({
   now,
   timeZone,
 }: {
-  summary: { residents: number; rows: SpecialtyWeekRow[] };
+  summary: { residents: number; rows: WeekRow[] };
   weekLabel: string;
   canManageUsers: boolean;
   now: Date;
@@ -64,7 +63,6 @@ export function WeekSummaryCard({
           residents={summary.residents}
           now={now}
           timeZone={timeZone}
-          hrefFor={(specialtyId) => `/evoluciones?especialidad=${specialtyId}` as Route}
         />
       )}
     </Card>

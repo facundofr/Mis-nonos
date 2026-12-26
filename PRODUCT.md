@@ -61,16 +61,14 @@ y con el piloto, no se supone.
 - Alcance actual: acceso con 2FA para quienes gestionan, usuarios y roles,
   institución, pacientes y contactos, ingreso guiado y legajo, solicitudes
   de ingreso (carga manual y landing pública), ficha y registro de
-  emergencias, atenciones de profesionales, evoluciones semanales por
-  especialidad (decisión 0026), especialidades y profesionales externos,
+  emergencias, atenciones de profesionales, evoluciones semanales de cada
+  profesional a todos los pacientes (decisiones 0026 y 0039), especialidades y profesionales externos,
   personal con fichaje por QR (impreso o en una pantalla que cambia) e
   historial y horas por mes en CSV (0020, 0025 y 0030), indicadores del
   mes para la dirección (0031), cumpleaños de la semana en Inicio (0032),
   signos vitales y controles con gráficos y rangos de referencia (0033),
   alertas por reglas (baja de peso, emergencias repetidas y controles fuera
-  de rango) para Master y Administración (0034), equipo tratante por
-  paciente y ronda del Profesional con sus pacientes asignados (0035),
-  tareas con responsable, turno y repetición, que se crean también desde la
+  de rango) para Master y Administración (0034), tareas con responsable, turno y repetición, que se crean también desde la
   evolución y se deshacen si se marcaron por error (0036 y 0038),
   avisos dentro de la app y por email, registro de cambios y guía de uso
   según el rol (0038).

@@ -11,13 +11,12 @@ import {
   lt,
   lte,
   max,
+  or,
   sql,
 } from "drizzle-orm";
 
 import * as schema from "@/db/schema";
 import type { Transaction } from "@/lib/db/client";
-
-import { inMyRound } from "../care-team/queries";
 
 /*
  * Lecturas del seguimiento del cuidado (dentro de withTenant). La base
@@ -413,11 +412,11 @@ export interface RoundOptions {
   specialtyId: string;
   weekStart: Date;
   /**
-   * La ronda propia de un Profesional (B1, docs/decisions/0035): si tiene
-   * pacientes asignados en el equipo tratante, solo esos; si no, todos.
-   * Sin esto (Administración mirando una especialidad), todos.
+   * La ronda de una persona (docs/decisions/0039): todos los pacientes, y
+   * cuentan como hechos solo los que evolucionó ella. Sin esto, cuenta lo que
+   * haya registrado cualquiera en la especialidad.
    */
-  assignedTo?: string;
+  authorId?: string;
 }
 
 export interface RoundRow {
@@ -430,9 +429,24 @@ export interface RoundRow {
   lastAt: Date | null;
   lastAuthorId: string | null;
   lastAuthorName: string | null;
-  /** Ya tiene una desde el lunes de esta semana. */
+  /** Ya tiene una desde el lunes de esta semana (de `authorId`, si se pidió). */
   doneThisWeek: boolean;
 }
+
+/** Escritas por esta persona; una atención cargada a nombre de un externo no es suya. */
+const writtenBy = (userId: string | undefined) =>
+  userId ? sql`and e.created_by = ${userId} and e.professional_id is null` : sql``;
+
+/** Condición sobre `residents`: tiene una atención vigente de la ronda desde el lunes. */
+const doneInRound = (options: RoundOptions) => sql<boolean>`exists (
+  select 1 from care_encounters e
+  where e.resident_id = residents.id
+    and e.site_id = ${options.siteId}
+    and e.specialty_id = ${options.specialtyId}
+    and e.voided_at is null
+    and e.occurred_at >= ${options.weekStart.toISOString()}::timestamptz
+    ${writtenBy(options.authorId)}
+)`;
 
 /**
  * La ronda de la semana de una especialidad: cada paciente activo o
@@ -471,6 +485,7 @@ export async function weeklyRound(tx: Transaction, options: RoundOptions): Promi
       lastAt: latest.lastAt,
       lastAuthorId: latest.authorId,
       lastAuthorName: schema.users.name,
+      doneThisWeek: doneInRound(options),
     })
     .from(schema.residents)
     .leftJoin(latest, eq(latest.residentId, schema.residents.id))
@@ -479,7 +494,6 @@ export async function weeklyRound(tx: Transaction, options: RoundOptions): Promi
       and(
         eq(schema.residents.siteId, options.siteId),
         inArray(schema.residents.status, ["active", "hospitalized"]),
-        options.assignedTo ? inMyRound(options.assignedTo) : undefined,
       ),
     )
     .orderBy(
@@ -489,14 +503,7 @@ export async function weeklyRound(tx: Transaction, options: RoundOptions): Promi
       asc(schema.residents.lastName),
       asc(schema.residents.firstName),
     );
-  return rows.map((row) => {
-    const lastAt = row.lastAt ? new Date(row.lastAt) : null;
-    return {
-      ...row,
-      lastAt,
-      doneThisWeek: lastAt !== null && lastAt.getTime() >= options.weekStart.getTime(),
-    };
-  });
+  return rows.map((row) => ({ ...row, lastAt: row.lastAt ? new Date(row.lastAt) : null }));
 }
 
 /** Cuántos de la ronda faltan: solo cuentan los pacientes que están en la residencia. */
@@ -517,46 +524,36 @@ export async function countRoundProgress(
   const [row] = await tx
     .select({
       total: count(),
-      done: sql<number>`count(*) filter (where exists (
-        select 1 from care_encounters e
-        where e.resident_id = residents.id
-          and e.site_id = ${options.siteId}
-          and e.specialty_id = ${options.specialtyId}
-          and e.voided_at is null
-          and e.occurred_at >= ${options.weekStart.toISOString()}::timestamptz
-      ))::int`,
+      done: sql<number>`count(*) filter (where ${doneInRound(options)})::int`,
     })
     .from(schema.residents)
-    .where(
-      and(
-        eq(schema.residents.siteId, options.siteId),
-        eq(schema.residents.status, "active"),
-        options.assignedTo ? inMyRound(options.assignedTo) : undefined,
-      ),
-    );
+    .where(and(eq(schema.residents.siteId, options.siteId), eq(schema.residents.status, "active")));
   return { done: row?.done ?? 0, total: row?.total ?? 0 };
 }
 
-export interface SpecialtyWeekRow {
+export interface WeekRow {
   specialtyId: string;
   name: string;
-  /** Profesionales con cuenta activa en la especialidad. */
-  professionals: number;
-  /** Pacientes en la residencia con una atención vigente desde el lunes. */
+  /** El Profesional de la fila; null si la especialidad no tiene ninguno con cuenta. */
+  professionalId: string | null;
+  professionalName: string | null;
+  /** Pacientes en la residencia con una atención vigente suya desde el lunes. */
   done: number;
   lastAt: Date | null;
 }
 
 /**
- * Evoluciones de la semana por especialidad, para Administración: las
- * especialidades con profesionales con cuenta o con atenciones esta semana.
+ * Evoluciones de la semana, para Administración: una fila por Profesional con
+ * cuenta activa (docs/decisions/0039), porque cada uno evoluciona a todos los
+ * pacientes. Una especialidad sin profesionales con cuenta aparece solo si
+ * tuvo atenciones esta semana, con lo que haya registrado cualquiera.
  * Con `weekEnd`, una semana cerrada (el resumen del lunes, D13): cuenta solo
  * las atenciones de antes de ese instante.
  */
-export async function weekSummaryBySpecialty(
+export async function weekSummaryByProfessional(
   tx: Transaction,
   options: { siteId: string; weekStart: Date; weekEnd?: Date },
-): Promise<{ residents: number; rows: SpecialtyWeekRow[] }> {
+): Promise<{ residents: number; rows: WeekRow[] }> {
   const weekStart = options.weekStart.toISOString();
   const beforeEnd = options.weekEnd
     ? sql`and e.occurred_at < ${options.weekEnd.toISOString()}::timestamptz`
@@ -565,42 +562,101 @@ export async function weekSummaryBySpecialty(
     .select({ total: count() })
     .from(schema.residents)
     .where(and(eq(schema.residents.siteId, options.siteId), eq(schema.residents.status, "active")));
-  // Las subconsultas nombran specialties.id a mano: drizzle la escribe sin tabla.
+  // Las subconsultas nombran las tablas a mano: drizzle escribe las columnas sin tabla.
+  const ofRow = sql`e.specialty_id = specialties.id
+          and e.site_id = ${options.siteId}
+          and e.voided_at is null
+          and (organization_memberships.user_id is null
+            or (e.created_by = organization_memberships.user_id and e.professional_id is null))`;
   const rows = await tx
     .select({
       specialtyId: schema.specialties.id,
       name: schema.specialties.name,
-      professionals: sql<number>`(
-        select count(*)::int from organization_memberships m
-        where m.specialty_id = specialties.id and m.status = 'active'
-      )`,
+      professionalId: schema.users.id,
+      professionalName: schema.users.name,
       done: sql<number>`(
         select count(distinct e.resident_id)::int
         from care_encounters e
         join residents r on r.id = e.resident_id
-        where e.specialty_id = specialties.id
-          and e.site_id = ${options.siteId}
-          and e.voided_at is null
+        where ${ofRow}
           and e.occurred_at >= ${weekStart}::timestamptz
           ${beforeEnd}
           and r.status = 'active'
       )`,
       lastAt: sql<string | null>`(
         select max(e.occurred_at) from care_encounters e
-        where e.specialty_id = specialties.id
-          and e.site_id = ${options.siteId}
-          and e.voided_at is null
+        where ${ofRow}
       )`,
     })
     .from(schema.specialties)
+    .leftJoin(
+      schema.organizationMemberships,
+      and(
+        eq(schema.organizationMemberships.specialtyId, schema.specialties.id),
+        eq(schema.organizationMemberships.status, "active"),
+        // Con varias sedes, solo quienes trabajan en esta (sin sede: en todas).
+        or(
+          isNull(schema.organizationMemberships.siteId),
+          eq(schema.organizationMemberships.siteId, options.siteId),
+        ),
+      ),
+    )
+    .leftJoin(schema.users, eq(schema.users.id, schema.organizationMemberships.userId))
     .where(eq(schema.specialties.active, true))
-    .orderBy(asc(schema.specialties.position), asc(schema.specialties.name));
+    .orderBy(
+      asc(schema.specialties.position),
+      asc(schema.specialties.name),
+      asc(schema.users.name),
+      asc(schema.users.id),
+    );
   return {
     residents: inHouse?.total ?? 0,
     rows: rows
-      .filter((row) => row.professionals > 0 || row.done > 0)
+      .filter((row) => row.professionalId !== null || row.done > 0)
       .map((row) => ({ ...row, lastAt: row.lastAt ? new Date(row.lastAt) : null })),
   };
+}
+
+/** El Profesional activo de una especialidad (para mirar su ronda), o null. */
+export async function getSpecialtyProfessional(
+  tx: Transaction,
+  options: { userId: string; specialtyId: string },
+): Promise<{ id: string; name: string } | null> {
+  const [row] = await tx
+    .select({ id: schema.users.id, name: schema.users.name })
+    .from(schema.organizationMemberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.organizationMemberships.userId))
+    .where(
+      and(
+        eq(schema.organizationMemberships.userId, options.userId),
+        eq(schema.organizationMemberships.organizationId, sql`(select app.current_org_id())`),
+        eq(schema.organizationMemberships.specialtyId, options.specialtyId),
+        eq(schema.organizationMemberships.status, "active"),
+      ),
+    );
+  return row ?? null;
+}
+
+/** ¿Esta persona ya evolucionó al paciente desde el lunes? (docs/decisions/0039). */
+export async function evolvedThisWeek(
+  tx: Transaction,
+  options: { residentId: string; specialtyId: string; authorId: string; weekStart: Date },
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: schema.careEncounters.id })
+    .from(schema.careEncounters)
+    .where(
+      and(
+        eq(schema.careEncounters.residentId, options.residentId),
+        eq(schema.careEncounters.specialtyId, options.specialtyId),
+        eq(schema.careEncounters.createdBy, options.authorId),
+        isNull(schema.careEncounters.professionalId),
+        isNull(schema.careEncounters.voidedAt),
+        gte(schema.careEncounters.occurredAt, options.weekStart),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 export interface LastVisitRow {

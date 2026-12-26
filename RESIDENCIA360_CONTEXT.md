@@ -3430,10 +3430,10 @@ este checklist al cerrar cada tarea.
 -   [ ] F2-INC-01 Incidencias con tipos configurables.
 -   [x] F2-INC-02 "Registrar emergencia" desde la ficha (registro de emergencias, 0017).
 -   [ ] F2-NOV-01 Conversión de novedades en tareas/incidencias.
--   [x] F2-CT-01 Equipo tratante y profesionales externos (profesionales y especialidades hechos, 0017; las cuentas de los profesionales llevan su especialidad, 0026; equipo por paciente desde la ficha y ronda del Profesional con sus pacientes asignados, 09/12/2026, PR #30, 0035).
+-   [x] F2-CT-01 Equipo tratante y profesionales externos (profesionales y especialidades hechos, 0017; las cuentas de los profesionales llevan su especialidad, 0026; equipo por paciente desde la ficha y ronda del Profesional con sus pacientes asignados, 09/12/2026, PR #30, 0035; **la asignación se quitó el 26/12/2026: todos evolucionan a todos, 0039**).
 -   [x] F2-ENC-01 Atenciones y visitas profesionales, incluida enfermería (0017).
 -   [ ] F2-ENC-02 "Última visita" por tipo y visitas atrasadas (última visita y próximos controles hechos, 0017; la ronda semanal de evoluciones muestra a quién le falta esta semana, 0026; faltan las atrasadas por frecuencia configurable).
--   [x] F2-ENC-03 Evoluciones semanales de los profesionales: cuenta con especialidad, ronda de la semana en el teléfono, pestaña "Evoluciones" de la ficha y resumen por especialidad en Inicio (0026, 07/12/2026, rama `feat/evoluciones`).
+-   [x] F2-ENC-03 Evoluciones semanales de los profesionales: cuenta con especialidad, ronda de la semana en el teléfono, pestaña "Evoluciones" de la ficha y resumen en Inicio (0026, 07/12/2026, PR #23). La ronda, los avisos y el resumen cuentan por profesional (0039, 26/12/2026).
 -   [x] F2-VS-01 Signos vitales y gráficos. (09/12/2026, PR #30; pestaña Controles de la ficha, gráficos propios en SVG y rangos de referencia en código a validar por la médica, 0033)
 -   [ ] F2-VS-02 Controles programados.
 -   [x] F2-ALR-01 Alertas por reglas, sin IA: baja de peso, emergencias repetidas y controles fuera de rango, para Master y Administración en la app y en Tareas del turno. (09/12/2026, PR #30; reglas y rangos a validar por la médica, 0034)

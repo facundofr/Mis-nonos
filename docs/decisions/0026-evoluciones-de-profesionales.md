@@ -1,7 +1,8 @@
 # 0026 — Evoluciones semanales de los profesionales
 
 - **Fecha:** 07/12/2026
-- **Estado:** aceptada. Lo pidió el responsable del proyecto. Amplía 0017
+- **Estado:** aceptada. Desde 0039, la ronda, los avisos y el resumen
+  cuentan por profesional, no por especialidad. Lo pidió el responsable del proyecto. Amplía 0017
   y 0021.
 - **Contexto:** en la residencia trabajan kinesiólogo, médica, psicóloga,
   acompañante terapéutico y otros profesionales. Cada uno pasa una vez

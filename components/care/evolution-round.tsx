@@ -3,7 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { Avatar } from "@/components/ui/avatar";
-import type { RoundRow, SpecialtyWeekRow } from "@/features/care/queries";
+import type { RoundRow, WeekRow } from "@/features/care/queries";
 import { fullName } from "@/features/residents/format";
 import { formatDate } from "@/lib/time/format";
 import { localDateKey, toLocal } from "@/lib/time/zoned";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 /*
  * Ronda de evoluciones de la semana (docs/decisions/0026): la lista de
- * pacientes de una especialidad y el resumen por especialidad.
+ * pacientes y el resumen por profesional (0039).
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -102,26 +102,28 @@ export function RoundList({
   );
 }
 
-/** Resumen de la semana por especialidad (Administración): "Kinesiología 18/18". */
+/** Resumen de la semana por profesional (Administración): "Kinesiología 18/18 · Pablo Díaz". */
 export function WeekSummaryList({
   rows,
   residents,
   now,
   timeZone,
-  hrefFor,
 }: {
-  rows: SpecialtyWeekRow[];
+  rows: WeekRow[];
   residents: number;
   now: Date;
   timeZone: string;
-  hrefFor: (specialtyId: string) => Route;
 }) {
   return (
     <ul className="divide-y">
       {rows.map((row) => (
-        <li key={row.specialtyId}>
+        <li key={`${row.specialtyId}:${row.professionalId ?? ""}`}>
           <Link
-            href={hrefFor(row.specialtyId)}
+            href={
+              `/evoluciones?especialidad=${row.specialtyId}${
+                row.professionalId ? `&profesional=${row.professionalId}` : ""
+              }` as Route
+            }
             className="flex flex-col gap-1.5 px-5 py-3.5 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
           >
             <span className="flex items-baseline justify-between gap-3">
@@ -132,15 +134,11 @@ export function WeekSummaryList({
             </span>
             <ProgressBar value={row.done} max={residents} />
             <span className="text-sm text-muted-foreground">
+              {row.professionalName ?? "Sin profesionales con cuenta"}
+              {" · "}
               {row.lastAt
                 ? `Última evolución: ${sinceText(row.lastAt, now, timeZone)}`
                 : "Sin evoluciones todavía"}
-              {" · "}
-              {row.professionals === 0
-                ? "sin profesionales con cuenta"
-                : row.professionals === 1
-                  ? "1 profesional con cuenta"
-                  : `${row.professionals} profesionales con cuenta`}
             </span>
           </Link>
         </li>

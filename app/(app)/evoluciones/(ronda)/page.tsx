@@ -11,13 +11,13 @@ import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   getSpecialty,
+  getSpecialtyProfessional,
   mySpecialty,
   roundProgress,
   weeklyRound,
-  weekSummaryBySpecialty,
+  weekSummaryByProfessional,
   type RoundRow,
 } from "@/features/care/queries";
-import { countMyAssignments } from "@/features/care-team/queries";
 import { fullName } from "@/features/residents/format";
 import { inTenant } from "@/lib/actions";
 import { getPermissions, requirePermission } from "@/lib/auth/authorization";
@@ -62,9 +62,9 @@ function RoundSection({
 
 /**
  * Evoluciones (docs/decisions/0026). Para el Profesional, la ronda de la
- * semana de su especialidad: a quién le falta y a quién ya evolucionó. Para
- * Administración y el Master, el resumen por especialidad y, al elegir una,
- * su ronda (para ver quién falta).
+ * semana: todos los pacientes, a quién le falta evolucionar y a quién ya
+ * evolucionó esa persona (0039). Para Administración y el Master, el resumen
+ * por profesional y, al elegir uno, su ronda (para ver quién falta).
  */
 export default async function EvolutionsPage({ searchParams }: PageProps<"/evoluciones">) {
   const context = await requirePermission("care.record");
@@ -77,6 +77,7 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
   const week = startOfLocalWeek(now, site.timezone);
   const weekLabel = `Semana del lunes ${formatDateKey(week.date).slice(0, 5)}`;
   const specialtyParam = id.safeParse(query.especialidad);
+  const professionalParam = id.safeParse(query.profesional);
 
   const data = await inTenant(context, async (tx) => {
     const mine = await mySpecialty(tx, context.user.id);
@@ -85,29 +86,34 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
         ? await getSpecialty(tx, specialtyParam.data)
         : null;
     const specialty = mine ?? viewed;
+    const professional =
+      viewed && professionalParam.success
+        ? await getSpecialtyProfessional(tx, {
+            userId: professionalParam.data,
+            specialtyId: viewed.id,
+          })
+        : null;
     return {
       mine,
       specialty,
+      professional,
       round: specialty
         ? await weeklyRound(tx, {
             siteId: site.id,
             specialtyId: specialty.id,
             weekStart: week.at,
-            // La ronda propia: con pacientes asignados, solo esos (B1, 0035).
-            assignedTo: mine ? context.user.id : undefined,
+            // Cada uno evoluciona a todos: cuentan solo las suyas (0039).
+            authorId: mine ? context.user.id : professional?.id,
           })
         : [],
-      assigned: mine
-        ? await countMyAssignments(tx, { userId: context.user.id, siteId: site.id })
-        : 0,
       summary:
         !specialty && permissions.has("care.manage")
-          ? await weekSummaryBySpecialty(tx, { siteId: site.id, weekStart: week.at })
+          ? await weekSummaryByProfessional(tx, { siteId: site.id, weekStart: week.at })
           : null,
     };
   });
 
-  // Administración o Master: el resumen por especialidad.
+  // Administración o Master: el resumen por profesional.
   if (data.summary) {
     const { rows, residents } = data.summary;
     return (
@@ -118,8 +124,8 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
         />
         <Card>
           <CardHeader
-            title="Por especialidad"
-            description="Elegí una para ver a quién le falta la evolución."
+            title="Por profesional"
+            description="Elegí uno para ver a quién le falta la evolución."
           />
           {rows.length === 0 ? (
             <EmptyState
@@ -140,13 +146,7 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
               evoluciones aparecen acá.
             </EmptyState>
           ) : (
-            <WeekSummaryList
-              rows={rows}
-              residents={residents}
-              now={now}
-              timeZone={site.timezone}
-              hrefFor={(specialtyId) => `/evoluciones?especialidad=${specialtyId}` as Route}
-            />
+            <WeekSummaryList rows={rows} residents={residents} now={now} timeZone={site.timezone} />
           )}
         </Card>
       </div>
@@ -166,7 +166,7 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
     );
   }
 
-  const { specialty, round, mine, assigned } = data;
+  const { specialty, professional, round, mine } = data;
   const readOnly = !mine;
   const { done, total } = roundProgress(round);
   const pending = round.filter((row) => row.status === "active" && !row.doneThisWeek);
@@ -186,7 +186,13 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
       <PageHeader
         title={readOnly ? `Evoluciones de ${specialty.name}` : "Evoluciones"}
-        description={readOnly ? weekLabel : `${specialty.name} · ${weekLabel}`}
+        description={
+          readOnly
+            ? professional
+              ? `${professional.name} · ${weekLabel}`
+              : weekLabel
+            : `${specialty.name} · ${weekLabel}`
+        }
         back={readOnly ? { href: "/evoluciones", label: "Evoluciones de la semana" } : undefined}
       />
 
@@ -230,13 +236,6 @@ export default async function EvolutionsPage({ searchParams }: PageProps<"/evolu
           </span>
         </span>
         <ProgressBar value={done} max={total} />
-        {!readOnly && assigned > 0 ? (
-          <span className="text-sm text-muted-foreground">
-            {assigned === 1
-              ? "Ves al paciente que tenés asignado en su equipo tratante."
-              : `Ves a los ${assigned} pacientes que tenés asignados en su equipo tratante.`}
-          </span>
-        ) : null}
       </Card>
 
       {total === 0 && away.length === 0 ? (

@@ -51,7 +51,7 @@ export const WELCOME_STEPS: readonly WelcomeStep[] = [
     key: "evoluciones",
     icon: "evolutions",
     title: "Evoluciones",
-    body: "En «Evoluciones» está la ronda de la semana: los pacientes que falta evolucionar desde el lunes. Tocás uno, escribís la evolución y pasás al siguiente. Administración ve cuántos lleva cada especialidad.",
+    body: "En «Evoluciones» está la ronda de la semana: todos los pacientes que te falta evolucionar desde el lunes. Tocás uno, escribís la evolución y pasás al siguiente. El jueves te avisamos si te falta alguno. Administración ve cuántos lleva cada profesional.",
     anyOf: ["care.record"],
   },
   {
