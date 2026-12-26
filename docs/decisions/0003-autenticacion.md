@@ -10,7 +10,7 @@
 
 1. **Better Auth solo para identidad, sesiones y 2FA (DC-07).**
    Organizaciones, membresías, roles e invitaciones están en tablas propias
-   con RLS. Versión fijada: 1.7.14 (ver 0001).
+   con RLS. Versión fijada: 1.7.16 (ver 0001).
 
 2. **Sin rutas HTTP de Better Auth.** Las pantallas usan Server Actions que
    llaman a `auth.api` (con el plugin `nextCookies`). No se publica
